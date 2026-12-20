@@ -1,0 +1,71 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# 강의자료·정리본은 브라우저 IndexedDB에만 둔다. 실수로 넣지 않게 막아 둔다.
+*.pdf
+public/materials/
+
+# 공유용 단일 HTML (빌드 결과)
+/share/
+
+# 정리본 원본·결과 (강의자료 포함, 올리지 않음)
+/notes/
+
+# 자동 저장 (개인 공부 기록·자료, 올리지 않음)
+/data/
+
+# 시작하기.command 가 받는 실행 도구
+.runtime/
+
+# Agent (Python)
+agent/.venv/
+agent/.env
+agent/data/state.json
+agent/data/draft.json
+agent/data/reads*.json
+agent/data/reads.*.tmp
+agent/data/memory.json
+agent/out/
+__pycache__/
+.pytest_cache/
+.env
+agent/data/live/

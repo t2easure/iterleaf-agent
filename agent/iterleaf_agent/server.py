@@ -1,0 +1,214 @@
+"""Iterleaf 앱 옆에서 도는 Agent API(표준 라이브러리만). 127.0.0.1에만 열리며 한 번에 하나의 Agent 실행만 허용한다.
+앱은 이벤트와 함께 지금 상태(스냅샷)를 보내고, 제안을 받아 사용자가 승인하면 앱이 자기 일정에 반영한다."""
+import argparse, json, os, shutil, threading, uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+from . import events as E, run as R, tools as T
+
+MAX_REVISIONS = 2
+WAIT_SECONDS = 1800  # 사용자가 답하지 않으면 '나중에'로 처리
+MAX_BODY = 2_000_000
+KINDS = {"exam_shortage", "material", "chatter"}
+RUNS: dict[str, "Run"] = {}
+LOCK = threading.Lock()
+
+
+class Run:
+    def __init__(self, event_id: str, model: str):
+        self.id, self.event_id, self.model = uuid.uuid4().hex[:8], event_id, model
+        self.status, self.steps, self.proposal, self.result, self.error = "running", [], None, None, None
+        self.revisions, self.decision, self.evt = 0, None, threading.Event()
+
+    def decide(self, prop: dict) -> str:
+        self.proposal, self.status, self.decision = prop, "awaiting", None
+        self.evt.clear()
+        got = self.evt.wait(WAIT_SECONDS)
+        self.proposal, self.status = None, "running"
+        return self.decision if got and self.decision else "later"
+
+    def view(self) -> dict:
+        return {"id": self.id, "event_id": self.event_id, "model": self.model, "status": self.status, "steps": self.steps[-40:],
+                "proposal": self.proposal, "result": self.result, "error": self.error, "revisions": self.revisions, "max_revisions": MAX_REVISIONS}
+
+
+def model_options() -> list[dict]:
+    opts = [{"id": "mock", "label": "대본 모델 (배선 점검용, API 없음)"}]
+    if os.environ.get("GROQ_API_KEY"):
+        opts.insert(0, {"id": "groq:openai/gpt-oss-120b", "label": "Groq gpt-oss-120b (제출용)"})
+    if shutil.which("claude"):
+        opts.append({"id": "claude-cli:haiku", "label": "Claude CLI haiku (개발용)"})
+    return opts
+
+
+def active() -> "Run | None":
+    return next((r for r in RUNS.values() if r.status in ("running", "awaiting")), None)
+
+
+def profile_path():
+    return T.data_dir() / "profile.json"
+
+
+def load_profile() -> dict:
+    p = profile_path()
+    base = json.loads(p.read_text()) if p.exists() else {"goal": "", "habits": []}
+    return {**base, "max_daily_hours": 24}  # 하루 공부 가능 시간은 앱 설정(스냅샷의 available_hours)을 따른다
+
+
+def set_profile(body: dict) -> None:
+    goal, habits = body.get("goal", ""), body.get("habits", [])
+    if not isinstance(goal, str) or len(goal) > 200:
+        raise ValueError("목표는 200자 이하로 적어 주세요")
+    if not isinstance(habits, list) or len(habits) > 5 or any(not isinstance(h, str) or len(h) > 80 for h in habits):
+        raise ValueError("습관은 최대 5개, 각 80자 이하")
+    T.data_dir().mkdir(parents=True, exist_ok=True)
+    profile_path().write_text(json.dumps({"goal": goal.strip(), "habits": [h.strip() for h in habits if h.strip()]}, ensure_ascii=False))
+
+
+def install(event: dict, snap: dict) -> None:
+    """앱이 보낸 스냅샷을 이번 실행의 상태로 쓴다. 처리한 이벤트 기록(중복 침묵용)은 이전 상태에서 이어받는다."""
+    if not isinstance(snap, dict) or not all(isinstance(snap.get(k), list) for k in ("subjects", "tasks", "plan")):
+        raise ValueError("스냅샷 형식이 아니에요")
+    if not isinstance(event, dict) or event.get("kind") not in KINDS or not isinstance(event.get("id"), str) or not isinstance(event.get("text"), str):
+        raise ValueError("이벤트 형식이 아니에요")
+    d = T.data_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    old = T.load() if (d / "state.json").exists() else {}
+    s = {"default_hours": 0, "available_hours": {}, "study_log": [], "wrong_answers": [], "materials": [], **snap,
+         "events": old.get("events", {}), "undo_stack": [], "profile": load_profile()}
+    T.save(s)
+    (d / "draft.json").unlink(missing_ok=True)
+    evs = json.loads((d / "events.json").read_text()) if (d / "events.json").exists() else []
+    evs = [e for e in evs if e["id"] != event["id"]] + [{k: event[k] for k in ("id", "kind", "text", "subjectId", "material_id") if k in event}]
+    (d / "events.json").write_text(json.dumps(evs[-200:], ensure_ascii=False))
+
+
+def worker(run: Run) -> None:
+    try:
+        if run.model == "mock":
+            from .mock import ScriptedModel, script_for
+            model = ScriptedModel(script=script_for(E.get(run.event_id)))
+        else:
+            model = R.make_model(run.model)
+        rec = R.run_event(run.event_id, [], model, model_name=run.model, decider=run.decide, on_step=run.steps.append)
+        keys = ("outcome", "applied", "final_response_ok", "gate", "usage", "provider", "purpose", "summary", "cuts", "diff", "evidence", "error", "final_message")
+        run.result = {k: rec.get(k) for k in keys}
+        run.result["silence"] = next((c["args"] for c in rec["tool_calls"] if c["name"] == "decide_no_action"), None)
+        run.status = "done"
+    except Exception as ex:  # 서버가 죽지 않게 하고 원인은 화면에 보여 준다
+        run.error, run.status = R.scrub(f"{type(ex).__name__}: {ex}"), "error"
+
+
+def records() -> list[dict]:
+    d = R.runs_dir()
+    out = []
+    for f in [*d.glob("*.json"), *(d / "dev").glob("*.json")]:
+        r = json.loads(f.read_text())
+        out.append({"file": str(f.relative_to(d)), "ts": r["ts"], "event": r["event"]["id"], "text": r["event"].get("text"), "outcome": r["outcome"],
+                    "provider": r.get("provider", "groq"), "purpose": "dev" if f.parent.name == "dev" else r.get("purpose", "final"), "tokens": r["usage"]["total_tokens"],
+                    "gate": r["gate"]["reason"], "model": r["model"]})
+    return sorted(out, key=lambda r: r["ts"], reverse=True)[:50]
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code: int, obj) -> None:
+        body = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def body(self) -> dict:
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > MAX_BODY:
+            raise ValueError("요청이 너무 커요")
+        return json.loads(self.rfile.read(n) or b"{}") if n else {}
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        try:
+            if u.path == "/api/config":
+                run = active()
+                return self.send(200, {"models": model_options(), "profile": load_profile(), "active_run": run.id if run else None})
+            if u.path.startswith("/api/runs/"):
+                run = RUNS.get(u.path.rsplit("/", 1)[1])
+                return self.send(200, run.view()) if run else self.send(404, {"error": "없는 실행"})
+            if u.path == "/api/evidence":
+                r = T.resolve_ref(T.load(), q.get("ref", [""])[0]) if (T.data_dir() / "state.json").exists() else None
+                return self.send(200, r) if r else self.send(404, {"error": "근거를 찾을 수 없음"})
+            if u.path == "/api/records":
+                return self.send(200, {"records": records(), "groq_calls_24h": R.used_today(), "daily_cap": R.DAILY_CAP})
+            if u.path == "/api/record":
+                f = (R.runs_dir() / q.get("file", [""])[0]).resolve()
+                if f.suffix != ".json" or f.parent not in (R.runs_dir().resolve(), (R.runs_dir() / "dev").resolve()) or not f.exists():
+                    return self.send(404, {"error": "없는 기록"})
+                return self.send(200, json.loads(f.read_text()))
+            self.send(404, {"error": "not found"})
+        except Exception as ex:
+            self.send(500, {"error": R.scrub(str(ex))})
+
+    def do_POST(self):
+        parts = urlparse(self.path).path.strip("/").split("/")
+        try:
+            b = self.body()
+            with LOCK:
+                if parts == ["api", "events"]:
+                    if active():
+                        return self.send(409, {"error": "다른 Agent 실행이 진행 중입니다"})
+                    if b.get("model") not in {m["id"] for m in model_options()}:
+                        return self.send(400, {"error": "사용할 수 없는 모델"})
+                    install(b.get("event"), b.get("snapshot"))
+                    run = Run(b["event"]["id"], b["model"])
+                    RUNS[run.id] = run
+                    threading.Thread(target=worker, args=(run,), daemon=True).start()
+                    return self.send(200, {"run_id": run.id})
+                if parts[:2] == ["api", "runs"] and parts[3:] == ["decision"]:
+                    run = RUNS.get(parts[2])
+                    if not run or run.status != "awaiting":
+                        return self.send(409, {"error": "승인을 기다리는 제안이 없습니다"})
+                    d, text = b.get("decision"), (b.get("text") or "").strip()
+                    if d == "revise":
+                        if not text or len(text) > 300:
+                            return self.send(400, {"error": "수정 요청 내용을 1~300자로 적어 주세요"})
+                        if run.revisions >= MAX_REVISIONS:
+                            return self.send(400, {"error": f"수정 요청은 {MAX_REVISIONS}번까지 가능합니다"})
+                        run.revisions += 1
+                        run.decision = "revise:" + text
+                    elif d in ("approve", "later"):
+                        run.decision = d
+                    else:
+                        return self.send(400, {"error": "알 수 없는 결정"})
+                    run.evt.set()
+                    return self.send(200, {"ok": True})
+                if parts == ["api", "memory", "reset"]:  # 데모를 처음부터: 처리한 이벤트 기록을 비운다(실행 기록은 남긴다)
+                    if active():
+                        return self.send(409, {"error": "Agent 실행이 끝난 뒤에 해 주세요"})
+                    for f in ("state.json", "events.json", "draft.json"):
+                        (T.data_dir() / f).unlink(missing_ok=True)
+                    return self.send(200, {"ok": True})
+                if parts == ["api", "profile"]:
+                    set_profile(b)
+                    return self.send(200, {"ok": True, "profile": load_profile()})
+            self.send(404, {"error": "not found"})
+        except (ValueError, KeyError, StopIteration, json.JSONDecodeError) as ex:
+            self.send(400, {"error": R.scrub(str(ex)) or "잘못된 요청"})
+        except Exception as ex:
+            self.send(500, {"error": R.scrub(f"{type(ex).__name__}: {ex}")})
+
+
+def make_server(port: int) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+if __name__ == "__main__":
+    R.load_dotenv()
+    os.environ.setdefault("ITERLEAF_DATA", str(T.ROOT / "data" / "live"))  # 앱 연동 상태는 예시 데이터와 따로 둔다
+    p = argparse.ArgumentParser()
+    p.add_argument("--port", type=int, default=8765)
+    a = p.parse_args()
+    print(f"Iterleaf Agent API: http://127.0.0.1:{a.port}  (모델: {[m['id'] for m in model_options()]})")
+    make_server(a.port).serve_forever()

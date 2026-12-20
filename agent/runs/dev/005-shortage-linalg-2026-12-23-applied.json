@@ -1,0 +1,321 @@
+{
+ "ts": "2026-12-20T23:06:18",
+ "event": {
+  "id": "shortage-linalg-2026-12-23",
+  "kind": "exam_shortage",
+  "text": "선형대수 시험이 3일 남았는데 공부 시간이 2시간 30분 부족해요.",
+  "subjectId": "linalg"
+ },
+ "model": "mock",
+ "provider": "mock",
+ "purpose": "dev",
+ "profile": {
+  "goal": "",
+  "habits": [],
+  "max_daily_hours": 24
+ },
+ "gate": {
+  "act": true,
+  "reason": "새 사실이 있어 판단 필요"
+ },
+ "tool_calls": [
+  {
+   "name": "get_schedule",
+   "args": {}
+  },
+  {
+   "name": "get_materials",
+   "args": {
+    "subject_id": "linalg"
+   }
+  },
+  {
+   "name": "get_wrong_answers",
+   "args": {
+    "subject_id": "linalg"
+   }
+  },
+  {
+   "name": "get_study_log",
+   "args": {
+    "subject_id": "linalg"
+   }
+  },
+  {
+   "name": "submit_priorities",
+   "args": {
+    "subject_id": "linalg",
+    "rationale": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+    "evidence": [
+     "material:m-la-notice",
+     "wrong:linalg:0",
+     "log:2026-12-16:la-1"
+    ],
+    "priorities": [
+     {
+      "task_id": "la-1",
+      "level": "high",
+      "reason": "유형 기준(대본)"
+     },
+     {
+      "task_id": "la-2",
+      "level": "high",
+      "reason": "유형 기준(대본)"
+     },
+     {
+      "task_id": "la-3",
+      "level": "low",
+      "reason": "유형 기준(대본)"
+     },
+     {
+      "task_id": "la-4",
+      "level": "medium",
+      "reason": "유형 기준(대본)"
+     }
+    ]
+   }
+  },
+  {
+   "name": "apply_plan",
+   "args": {
+    "summary": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+    "exam_brief_md": "# 시험 전날 요약\n- 근거: material:m-la-notice, wrong:linalg:0, log:2026-12-16:la-1\n"
+   }
+  }
+ ],
+ "decisions": [
+  "approve"
+ ],
+ "evidence": [
+  "material:m-la-notice",
+  "wrong:linalg:0",
+  "log:2026-12-16:la-1"
+ ],
+ "diff": [
+  "2026-12-20 la-1: 1h -> 0.6h",
+  "2026-12-20 la-2: 1h -> 1.4h",
+  "2026-12-21 la-2: 2h -> 1.8h",
+  "2026-12-21 la-3: 0h -> 0.2h"
+ ],
+ "applied": true,
+ "final_response_ok": true,
+ "reads": [
+  "log:2026-12-16:la-1",
+  "log:2026-12-17:la-2",
+  "material:m-la-ch5",
+  "material:m-la-notice",
+  "schedule",
+  "wrong:linalg:0",
+  "wrong:linalg:1",
+  "wrong:linalg:2"
+ ],
+ "usage": {
+  "llm_calls": 4,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "total_tokens": 0
+ },
+ "system_prompt_sha": "a75debe1",
+ "cuts": [
+  {
+   "task_id": "la-3",
+   "title": "행렬식 계산 연습",
+   "minutes": 108
+  }
+ ],
+ "priorities": [
+  {
+   "task_id": "la-1",
+   "level": "high",
+   "reason": "유형 기준(대본)"
+  },
+  {
+   "task_id": "la-2",
+   "level": "high",
+   "reason": "유형 기준(대본)"
+  },
+  {
+   "task_id": "la-3",
+   "level": "low",
+   "reason": "유형 기준(대본)"
+  },
+  {
+   "task_id": "la-4",
+   "level": "medium",
+   "reason": "유형 기준(대본)"
+  }
+ ],
+ "summary": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+ "brief": "# 시험 전날 요약\n- 근거: material:m-la-notice, wrong:linalg:0, log:2026-12-16:la-1\n",
+ "invalid_submits": 0,
+ "outcome": "applied",
+ "trace": [
+  {
+   "role": "human",
+   "name": null,
+   "content": "[이벤트 shortage-linalg-2026-12-23] 선형대수 시험이 3일 남았는데 공부 시간이 2시간 30분 부족해요. (subject_id: linalg)\n[사용자] 목표:  / 습관:  / 하루 공부 상한: 24시간",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "",
+   "tool_calls": [
+    {
+     "name": "get_schedule",
+     "args": {},
+     "id": "c0",
+     "type": "tool_call"
+    },
+    {
+     "name": "get_materials",
+     "args": {
+      "subject_id": "linalg"
+     },
+     "id": "c1",
+     "type": "tool_call"
+    },
+    {
+     "name": "get_wrong_answers",
+     "args": {
+      "subject_id": "linalg"
+     },
+     "id": "c2",
+     "type": "tool_call"
+    },
+    {
+     "name": "get_study_log",
+     "args": {
+      "subject_id": "linalg"
+     },
+     "id": "c3",
+     "type": "tool_call"
+    }
+   ],
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "get_schedule",
+   "content": "{\"today\": \"2026-12-20\", \"dailyCapacity\": {\"2026-12-20\": 2, \"2026-12-21\": 2, \"2026-12-22\": 3, \"2026-12-23\": 4, \"2026-12-24\": 4, \"2026-12-25\": 4, \"2026-12-26\": 4}, \"subjects\": [{\"id\": \"linalg\", \"name\": \"선형대수\", \"examDate\": \"2026-12-23\", \"capacityHoursBeforeExam\": 7, \"remainingHours\": 8.8, \"shortageHours\": 2.5, \"remainingTasks\": [{\"id\": \"la-1\", \"title\": \"Ch4 벡터공간\", \"kind\": \"study\", \"remainingHours\": 0.6}, {\"id\": \"la-2\", \"title\": \"Ch5 고윳값·대각화\", \"kind\": \"study\", \"remainingHours\": 3.2}, {\"id\": \"la-3\", \"title\": \"행렬식 계산 연습\", \"kind\": \"practice\", \"remainingHours\": 2}, {\"id\": \"la-4\", \"title\": \"최종 복습\", \"kind\": \"review\", \"remainingHours\": 3}]}, {\"id\": \"econ\", \"name\": \"경제학원론\", \"examDate\": \"2026-12-27\", \"capacityHoursBeforeExam\": 23, \"remainingHours\": 5.5, \"shortageHours\": 0, \"remainingTasks\": [{\"id\": \"ec-2\", \"title\": \"시장 실패\", \"kind\": \"study\", \"remainingHours\": 1.5}, {\"id\": \"ec-3\", \"title\": \"그래프 문제 연습\", \"kind\": \"practice\", \"remainingHours\": 2}, {\"id\": \"ec-4\", \"title\": \"최종 복습\", \"kind\": \"review\", \"remainingHours\": 2}]}], \"currentPlan\": [\"2026-12-20 la-1 1h\", \"2026-12-20 la-2 1h\", \"2026-12-21 la-2 2h\", \"2026-12-22 la-4 3h\", \"2026-12-23 ec-2 1.5h\", \"2026-12-23 ec-3 2h\", \"2026-12-24 ec-4 1.5h\", \"2026-12-26 ec-4 0.5h\"]}",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "get_materials",
+   "content": "[{\"id\": \"m-la-notice\", \"subjectId\": \"linalg\", \"title\": \"기말고사 안내\", \"new\": false, \"text\": \"시험 범위: Ch4, Ch5. 행렬식 계산은 1문항만 출제. 고윳값·대각화는 3문항 이상 출제 예정.\"}, {\"id\": \"m-la-ch5\", \"subjectId\": \"linalg\", \"title\": \"Ch5 요약\", \"new\": false, \"text\": \"n x n 행렬이 대각화 가능 <=> 서로 독립인 고유벡터 n개가 존재. 고윳값이 중복돼도 독립인 고유벡터가 충분하면 대각화 가능. 특성방정식 det(A - λI) = 0.\"}]",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "get_wrong_answers",
+   "content": "[{\"subjectId\": \"linalg\", \"question\": \"3x3 행렬의 고유벡터가 3개 독립이면 대각화 가능한가?\", \"my_answer\": \"항상 불가능\", \"correct_answer\": \"항상 가능\", \"streak\": 0, \"ref\": \"wrong:linalg:0\"}, {\"subjectId\": \"linalg\", \"question\": \"고윳값이 중복되면 대각화가 불가능한가?\", \"my_answer\": \"불가능\", \"correct_answer\": \"독립 고유벡터가 충분하면 가능\", \"streak\": 0, \"ref\": \"wrong:linalg:1\"}, {\"subjectId\": \"linalg\", \"question\": \"R^3의 부분공간 차원이 될 수 없는 값은?\", \"my_answer\": \"3\", \"correct_answer\": \"4\", \"streak\": 1, \"ref\": \"wrong:linalg:2\"}]",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "get_study_log",
+   "content": "[{\"date\": \"2026-12-16\", \"task_id\": \"la-1\", \"hours\": 2.4, \"note\": \"진도 80%\", \"ref\": \"log:2026-12-16:la-1\"}, {\"date\": \"2026-12-17\", \"task_id\": \"la-2\", \"hours\": 0.8, \"note\": \"진도 20%\", \"ref\": \"log:2026-12-17:la-2\"}]",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "",
+   "tool_calls": [
+    {
+     "name": "submit_priorities",
+     "args": {
+      "subject_id": "linalg",
+      "rationale": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+      "evidence": [
+       "material:m-la-notice",
+       "wrong:linalg:0",
+       "log:2026-12-16:la-1"
+      ],
+      "priorities": [
+       {
+        "task_id": "la-1",
+        "level": "high",
+        "reason": "유형 기준(대본)"
+       },
+       {
+        "task_id": "la-2",
+        "level": "high",
+        "reason": "유형 기준(대본)"
+       },
+       {
+        "task_id": "la-3",
+        "level": "low",
+        "reason": "유형 기준(대본)"
+       },
+       {
+        "task_id": "la-4",
+        "level": "medium",
+        "reason": "유형 기준(대본)"
+       }
+      ]
+     },
+     "id": "c10",
+     "type": "tool_call"
+    }
+   ],
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "submit_priorities",
+   "content": "{\"ok\": true, \"cutMinutes\": [{\"task_id\": \"la-3\", \"title\": \"행렬식 계산 연습\", \"minutes\": 108}], \"diff\": [\"2026-12-20 la-1: 1h -> 0.6h\", \"2026-12-20 la-2: 1h -> 1.4h\", \"2026-12-21 la-2: 2h -> 1.8h\", \"2026-12-21 la-3: 0h -> 0.2h\"]}",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "",
+   "tool_calls": [
+    {
+     "name": "apply_plan",
+     "args": {
+      "summary": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+      "exam_brief_md": "# 시험 전날 요약\n- 근거: material:m-la-notice, wrong:linalg:0, log:2026-12-16:la-1\n"
+     },
+     "id": "c11",
+     "type": "tool_call"
+    }
+   ],
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "apply_plan",
+   "content": "{\"applied\": true, \"brief_file\": \"/Users/yeonji/Desktop/iterleaf-agent/agent/out/briefs/brief-1797775586673.md\", \"summary\": \"대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.\"}",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "승인된 일정을 적용했습니다.",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  }
+ ],
+ "final_message": "승인된 일정을 적용했습니다."
+}

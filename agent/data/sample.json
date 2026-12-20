@@ -1,0 +1,240 @@
+{
+ "today": "2026-12-21",
+ "default_hours": 4,
+ "available_hours": {
+  "2026-12-21": 2,
+  "2026-12-22": 2,
+  "2026-12-23": 3
+ },
+ "subjects": [
+  {
+   "id": "linalg",
+   "name": "선형대수",
+   "examDate": "2026-12-24"
+  },
+  {
+   "id": "econ",
+   "name": "경제학원론",
+   "examDate": "2026-12-28"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "la-1",
+   "subjectId": "linalg",
+   "title": "Ch4 벡터공간",
+   "estHours": 3,
+   "doneFraction": 0.8,
+   "kind": "study",
+   "order": 0
+  },
+  {
+   "id": "la-2",
+   "subjectId": "linalg",
+   "title": "Ch5 고윳값·대각화",
+   "estHours": 4,
+   "doneFraction": 0.2,
+   "kind": "study",
+   "order": 1
+  },
+  {
+   "id": "la-3",
+   "subjectId": "linalg",
+   "title": "행렬식 계산 연습",
+   "estHours": 2,
+   "doneFraction": 0,
+   "kind": "practice",
+   "order": 2
+  },
+  {
+   "id": "la-4",
+   "subjectId": "linalg",
+   "title": "최종 복습",
+   "estHours": 2,
+   "doneFraction": 0,
+   "kind": "review",
+   "order": 3
+  },
+  {
+   "id": "ec-1",
+   "subjectId": "econ",
+   "title": "수요와 공급",
+   "estHours": 2,
+   "doneFraction": 1,
+   "kind": "study",
+   "order": 0
+  },
+  {
+   "id": "ec-2",
+   "subjectId": "econ",
+   "title": "시장 실패",
+   "estHours": 2.5,
+   "doneFraction": 0.4,
+   "kind": "study",
+   "order": 1
+  },
+  {
+   "id": "ec-3",
+   "subjectId": "econ",
+   "title": "그래프 문제 연습",
+   "estHours": 2,
+   "doneFraction": 0,
+   "kind": "practice",
+   "order": 2
+  },
+  {
+   "id": "ec-4",
+   "subjectId": "econ",
+   "title": "최종 복습",
+   "estHours": 1.5,
+   "doneFraction": 0,
+   "kind": "review",
+   "order": 3
+  }
+ ],
+ "plan": [
+  {
+   "date": "2026-12-21",
+   "task_id": "la-2",
+   "hours": 2
+  },
+  {
+   "date": "2026-12-22",
+   "task_id": "la-2",
+   "hours": 1.2
+  },
+  {
+   "date": "2026-12-22",
+   "task_id": "la-1",
+   "hours": 0.6
+  },
+  {
+   "date": "2026-12-23",
+   "task_id": "la-3",
+   "hours": 2
+  },
+  {
+   "date": "2026-12-23",
+   "task_id": "la-4",
+   "hours": 1
+  },
+  {
+   "date": "2026-12-24",
+   "task_id": "ec-2",
+   "hours": 1.5
+  },
+  {
+   "date": "2026-12-24",
+   "task_id": "ec-3",
+   "hours": 2
+  },
+  {
+   "date": "2026-12-25",
+   "task_id": "ec-4",
+   "hours": 1.5
+  }
+ ],
+ "study_log": [
+  {
+   "date": "2026-12-17",
+   "task_id": "la-1",
+   "hours": 2.4,
+   "note": "벡터공간 기저·차원은 이해함"
+  },
+  {
+   "date": "2026-12-18",
+   "task_id": "la-2",
+   "hours": 0.8,
+   "note": "고윳값 정의까지만 봄. 대각화 조건이 헷갈림"
+  },
+  {
+   "date": "2026-12-19",
+   "task_id": "ec-2",
+   "hours": 1.0,
+   "note": "외부효과 그래프 이해, 공공재는 아직"
+  },
+  {
+   "date": "2026-12-20",
+   "task_id": "ec-1",
+   "hours": 2.0,
+   "note": "탄력성 계산 문제 풀이 완료"
+  }
+ ],
+ "wrong_answers": [
+  {
+   "subjectId": "linalg",
+   "task_id": "la-2",
+   "question": "3x3 행렬의 고유벡터가 3개 독립이면 대각화 가능한가?",
+   "my_answer": "항상 불가능",
+   "streak": 0
+  },
+  {
+   "subjectId": "linalg",
+   "task_id": "la-2",
+   "question": "고윳값이 중복되면 대각화가 불가능한가?",
+   "my_answer": "불가능",
+   "streak": 0
+  },
+  {
+   "subjectId": "linalg",
+   "task_id": "la-1",
+   "question": "R^3의 부분공간 차원이 될 수 없는 값은?",
+   "my_answer": "3",
+   "streak": 1
+  },
+  {
+   "subjectId": "econ",
+   "task_id": "ec-2",
+   "question": "공공재가 시장에서 과소공급되는 이유는?",
+   "my_answer": "수요가 없어서",
+   "streak": 0
+  }
+ ],
+ "materials": [
+  {
+   "id": "m-la-notice",
+   "subjectId": "linalg",
+   "title": "시험 안내",
+   "new": false,
+   "text": "시험 범위: Ch4, Ch5. 행렬식 계산은 1문항만 출제. 고윳값·대각화는 3문항 이상 출제 예정."
+  },
+  {
+   "id": "m-la-ch5",
+   "subjectId": "linalg",
+   "title": "Ch5 요약",
+   "new": false,
+   "text": "n x n 행렬이 대각화 가능 <=> 서로 독립인 고유벡터 n개가 존재. 고윳값이 중복돼도 독립인 고유벡터가 충분하면 대각화 가능. 특성방정식 det(A - λI) = 0."
+  },
+  {
+   "id": "m-ec-notice",
+   "subjectId": "econ",
+   "title": "공지: 시험 범위 변경",
+   "new": true,
+   "text": "기말 범위에서 '시장 실패' 중 공공재 파트가 추가되었고, 그래프 문제 비중이 40%로 늘었습니다. 최종 복습 시 공공재·외부효과를 우선하세요."
+  },
+  {
+   "id": "m-la-extra",
+   "subjectId": "linalg",
+   "title": "Ch4 보충 읽기자료(선택)",
+   "new": true,
+   "text": "Ch4 벡터공간 기저·차원 예제 모음입니다. 선택 자료이며 시험 출제와는 직접 관련이 없습니다."
+  },
+  {
+   "id": "m-la-extra2",
+   "subjectId": "linalg",
+   "title": "Ch5 대각화 보충 읽기자료(선택)",
+   "new": true,
+   "text": "Ch5 대각화 가능 조건 예제 모음입니다. 선택 자료이며 시험 출제와는 직접 관련이 없습니다."
+  }
+ ],
+ "profile": {
+  "goal": "선형대수 B+ 이상, 경제학원론 통과",
+  "habits": [
+   "계산 문제에서 실수가 잦음",
+   "시험 직전엔 새 내용보다 복습을 선호"
+  ],
+  "max_daily_hours": 4
+ },
+ "events": {},
+ "undo_stack": []
+}

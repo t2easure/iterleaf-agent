@@ -1,0 +1,53 @@
+[
+ {
+  "id": "e1",
+  "kind": "exam_shortage",
+  "subjectId": "linalg",
+  "text": "선형대수 시험이 3일 남았는데 남은 공부 시간이 부족하다는 알림이 떴습니다."
+ },
+ {
+  "id": "e2",
+  "kind": "exam_shortage",
+  "subjectId": "linalg",
+  "text": "같은 부족 알림이 다시 전송되었습니다."
+ },
+ {
+  "id": "e3",
+  "kind": "material",
+  "subjectId": "econ",
+  "material_id": "m-ec-notice",
+  "text": "경제학원론 새 공지가 올라왔습니다."
+ },
+ {
+  "id": "e4",
+  "kind": "chatter",
+  "text": "학생식당 이번 주 메뉴가 공지되었습니다."
+ },
+ {
+  "id": "e5",
+  "kind": "material",
+  "subjectId": "linalg",
+  "material_id": "m-la-notice",
+  "text": "선형대수 시험 안내 자료를 다시 열람했습니다."
+ },
+ {
+  "id": "e6",
+  "kind": "exam_shortage",
+  "subjectId": "econ",
+  "text": "경제학원론 시험 준비 시간을 점검하라는 알림이 떴습니다."
+ },
+ {
+  "id": "e7",
+  "kind": "material",
+  "subjectId": "linalg",
+  "material_id": "m-la-extra",
+  "text": "선형대수 Ch4 보충 읽기자료가 올라왔습니다."
+ },
+ {
+  "id": "e8",
+  "kind": "material",
+  "subjectId": "linalg",
+  "material_id": "m-la-extra2",
+  "text": "선형대수 Ch5 대각화 보충 읽기자료가 올라왔습니다."
+ }
+]

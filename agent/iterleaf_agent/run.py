@@ -1,0 +1,236 @@
+"""이벤트 1건 처리: 사전 차단 -> Deep Agent(읽기 -> 판단) -> 승인/보류/수정 -> 실행 기록(runs/*.json)."""
+import argparse, hashlib, json, os, sys, time
+from pathlib import Path
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.messages import AIMessage, ToolMessage
+from langgraph.types import Command
+from . import events as E, tools as T
+
+MAX_LLM_CALLS = int(os.environ.get("ITERLEAF_MAX_LLM_CALLS", 14))  # 실행 1건당 실제 LLM 호출 상한(승인 뒤 재개 포함)
+DAILY_CAP = int(os.environ.get("ITERLEAF_DAILY_CAP", 90))  # 무료 일일 한도(100)에 여유를 둔 하루 상한
+
+
+def runs_dir() -> Path:
+    return Path(os.environ.get("ITERLEAF_RUNS", T.ROOT / "runs"))
+
+
+def load_dotenv() -> None:
+    f = T.ROOT / ".env"
+    if f.exists():
+        for line in f.read_text().splitlines():
+            k, _, v = line.strip().partition("=")
+            if k and v and not line.startswith("#"):
+                os.environ.setdefault(k, v.strip().strip("'\""))
+
+
+def scrub(text: str) -> str:
+    """오류 문구·기록에 키 값이 섞여 들어가지 않게 가린다."""
+    for k, v in os.environ.items():
+        if v and len(v) > 8 and any(w in k for w in ("KEY", "TOKEN", "SECRET")):
+            text = text.replace(v, "***")
+    return text
+
+
+def ledger() -> Path:
+    return runs_dir() / "api_ledger.jsonl"
+
+
+def used_today() -> int:
+    if not ledger().exists():
+        return 0
+    since = time.time() - 86400  # 무료 한도는 최근 24시간 기준으로 센다
+    ts = lambda l: time.mktime(time.strptime(json.loads(l)["ts"], "%Y-%m-%dT%H:%M:%S"))
+    return sum(json.loads(l).get("calls", 1) for l in ledger().read_text().splitlines() if l and ts(l) >= since)
+
+
+class CallCap(BaseCallbackHandler):
+    """실제 LLM 호출 직전에 실행당 상한과 하루 상한을 확인한다. 넘으면 호출하지 않고 멈춘다(재시도 없음)."""
+    raise_error = True
+
+    def __init__(self, run: str, count_daily: bool):
+        self.n, self.run, self.daily = 0, run, count_daily
+
+    def on_chat_model_start(self, serialized, messages, **kw):
+        self.n += 1
+        if self.n > MAX_LLM_CALLS:
+            raise RuntimeError(f"per-run LLM call cap reached ({MAX_LLM_CALLS})")
+        if self.daily:
+            if used_today() >= DAILY_CAP:
+                raise RuntimeError(f"daily free-quota guard reached ({DAILY_CAP}); not calling")
+            runs_dir().mkdir(exist_ok=True)
+            with ledger().open("a") as f:
+                f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "run": self.run, "calls": 1}) + "\n")
+
+
+class Progress(BaseCallbackHandler):
+    """UI에 보여 줄 진행 단계(LLM 호출 시작, 도구 실행 시작)를 알려 준다. 판단에는 관여하지 않는다."""
+
+    def __init__(self, on_step):
+        self.on_step = on_step
+
+    def on_chat_model_start(self, serialized, messages, **kw):
+        self.on_step({"type": "llm"})
+
+    def on_tool_start(self, serialized, input_str, **kw):
+        self.on_step({"type": "tool", "name": (serialized or {}).get("name") or kw.get("name")})
+
+
+def make_model(spec: str):
+    if spec.startswith("ollama:"):
+        from langchain_ollama import ChatOllama
+        return ChatOllama(model=spec[7:], num_ctx=int(os.environ.get("ITERLEAF_NUM_CTX", 16384)), temperature=0)
+    if spec.startswith("claude-cli:"):  # 개발·점검용: Claude Code 구독으로 호출(API 요금 없음)
+        from .claude_cli import ClaudeCLIChat
+        return ClaudeCLIChat(model=spec[11:])
+    if spec.startswith("groq:"):  # 한도 오류는 반복하지 않는다(재시도 2회)
+        from langchain_groq import ChatGroq
+        return ChatGroq(model=spec[5:], temperature=0, max_retries=2, reasoning_effort=os.environ.get("ITERLEAF_REASONING", "low"))
+    return spec
+
+
+def parse(d: str) -> dict:
+    if d.startswith("revise:"):
+        return {"type": "reject", "message": "수정 요청: " + d[7:]}
+    if d in ("hold", "later"):
+        return {"type": "reject", "message": "보류: 사용자가 나중에 보기로 했습니다. 아무것도 적용하지 말고 이유만 정리해 끝내세요."}
+    return {"type": "approve"}
+
+
+def ask(args: dict, draft: dict, diff: list[str]) -> str:
+    print("\n=== 알림 ===\n" + args["summary"], "\n\n포기하는 시간:", [f"{c['title']} {c['minutes']}분" for c in draft["cuts"]] or "없음",
+          "\n변경점:\n  " + "\n  ".join(diff), "\n근거:", draft["evidence"])
+    a = input("[변경 내용 확인은 위 내용] 승인(a) / 수정 요청(r 내용) / 나중에(l) > ").strip()
+    return "approve" if a.startswith("a") else "later" if a.startswith("l") else "revise:" + a[1:].strip()
+
+
+def fill(rec: dict, msgs: list) -> None:
+    rec["tool_calls"] = [{"name": c["name"], "args": c["args"]} for m in msgs if isinstance(m, AIMessage) for c in m.tool_calls]
+    u = [m.usage_metadata for m in msgs if isinstance(m, AIMessage) and m.usage_metadata]
+    rec["usage"] = {"llm_calls": sum(isinstance(m, AIMessage) for m in msgs),
+                    "input_tokens": sum(x.get("input_tokens", 0) for x in u), "output_tokens": sum(x.get("output_tokens", 0) for x in u),
+                    "total_tokens": sum(x.get("total_tokens", 0) for x in u)}
+    rec["trace"] = [{"role": m.type, "name": getattr(m, "name", None), "content": m.content,
+                     "tool_calls": getattr(m, "tool_calls", None) or None,
+                     "finish_reason": (getattr(m, "response_metadata", {}) or {}).get("finish_reason"),
+                     "usage": getattr(m, "usage_metadata", None)} for m in msgs]
+    cost = [(getattr(m, "response_metadata", {}) or {}).get("cost_usd") for m in msgs if isinstance(m, AIMessage)]
+    if any(cost):  # Claude CLI: 구독 사용량을 달러로 환산한 값(별도 청구 아님)
+        rec["usage"]["cost_usd_equivalent"] = round(sum(c or 0 for c in cost), 4)
+    if msgs:
+        rec["final_message"] = str(msgs[-1].content)
+
+
+def _tool_ok(msgs: list, name: str, marker: str) -> bool:
+    return any(isinstance(m, ToolMessage) and m.name == name and marker in str(m.content) for m in msgs)
+
+
+def run_event(event_id: str, decisions: list[str], model, interactive: bool = False, model_name: str = "", decider=None, on_step=None) -> dict:
+    """decider(proposal) -> 'approve' | 'later' | 'revise:<요청>' : 승인 대기를 웹 UI 같은 외부에서 받을 때 쓴다."""
+    s, ev = T.load(), E.get(event_id)
+    act, reason = E.gate(s, ev)
+    provider = model_name.split(":")[0] if model_name else "none"
+    rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": ev, "model": model_name, "provider": provider,
+           "purpose": "final" if provider in ("groq", "none") else "dev",  # 제출용 기록은 Groq 실행(과 LLM을 부르지 않은 침묵)뿐
+           "profile": s["profile"],
+           "gate": {"act": act, "reason": reason}, "tool_calls": [], "decisions": [], "evidence": [], "diff": [],
+           "applied": False, "final_response_ok": True, "reads": [],
+           "usage": {"llm_calls": 0, "input_tokens": 0, "output_tokens": 0, "total_tokens": 0}}
+    if not act:
+        rec["outcome"] = "silent"
+    else:
+        from .agent import SYSTEM, build_agent
+        rec["system_prompt_sha"] = hashlib.sha1(SYSTEM.encode()).hexdigest()[:8]
+        T.clear_reads()
+        agent = build_agent(model)
+        cap = CallCap(event_id, count_daily=model_name.startswith("groq:"))
+        cfg = {"configurable": {"thread_id": f"{event_id}-{time.time()}"}, "callbacks": [cap] + ([Progress(on_step)] if on_step else []), "recursion_limit": 60}
+        msgs: list = []
+        try:
+            result = agent.invoke({"messages": [{"role": "user", "content": E.prompt(s, ev)}]}, cfg)
+            todo = list(decisions)
+            while result.get("__interrupt__"):
+                args = result["__interrupt__"][0].value["action_requests"][0]["args"]
+                dpath = T.data_dir() / "draft.json"
+                draft = json.loads(dpath.read_text()) if dpath.exists() else {"plan": [], "evidence": [], "cuts": []}
+                diff = T.diff_plans(T.load()["plan"], draft["plan"])
+                rec.update(evidence=draft["evidence"], diff=diff, cuts=draft["cuts"], priorities=draft.get("priorities"),
+                           summary=args["summary"], brief=args["exam_brief_md"])
+                prop = {"summary": args["summary"], "brief": args["exam_brief_md"], "evidence": draft["evidence"], "diff": diff,
+                        "cuts": draft["cuts"], "priorities": draft.get("priorities"), "subject_id": draft.get("subject_id"),
+                        "plan_before": T.load()["plan"], "plan_after": draft["plan"]}
+                d = todo.pop(0) if todo else (decider(prop) if decider else ask(args, draft, diff) if interactive else "hold")
+                rec["decisions"].append(d)
+                result = agent.invoke(Command(resume={"decisions": [parse(d)]}), cfg)
+            msgs = result["messages"]
+        except Exception as ex:  # 실패도 기록으로 남긴다(원인 분석용). 적용 여부는 도구 결과로 따로 판정한다.
+            rec["error"] = scrub(f"{type(ex).__name__}: {ex}")
+            rec["final_response_ok"] = False
+            msgs = agent.get_state(cfg).values.get("messages", [])
+        rs = T.read_state()
+        rec["reads"], rec["invalid_submits"] = rs["refs"], rs["invalid"]
+        rec["applied"] = _tool_ok(msgs, "apply_plan", '"applied": true')
+        if rec["applied"]:
+            rec["outcome"] = "applied"
+        elif _tool_ok(msgs, "decide_no_action", '"silent": true'):
+            rec["outcome"] = "silent_agent"
+        elif rec["decisions"]:
+            rec["outcome"] = "held" if not rec["decisions"][-1].startswith("revise") else "rejected"
+        elif "error" in rec:
+            rec["outcome"] = "error"
+        elif rs["invalid"] >= T.MAX_INVALID:
+            rec["outcome"] = "failed_validation"
+        else:
+            rec["outcome"] = "no_action"
+        fill(rec, msgs)
+        if rec["outcome"] != "error":
+            s = T.load()
+            E.mark(s, ev, rec["outcome"])
+            if rec["applied"]:
+                s["undo_stack"][-1]["event"] = event_id
+            T.save(s)
+    d = runs_dir() / ("dev" if rec["purpose"] == "dev" else "")  # claude-cli·mock 기록은 runs/dev/ 에 따로 둔다
+    d.mkdir(parents=True, exist_ok=True)
+    n = len(list(d.glob("*.json"))) + 1
+    (d / f"{n:03d}-{event_id}-{rec['outcome']}.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1))
+    return rec
+
+
+def main():
+    load_dotenv()
+    p = argparse.ArgumentParser()
+    p.add_argument("cmd", choices=["reset", "event", "undo"])
+    p.add_argument("event_id", nargs="?")
+    p.add_argument("--relaxed", action="store_true", help="reset 전용: 시간 부족이 없는 상태(침묵 판단 시험용, e7·e8)")
+    p.add_argument("--decisions", default="", help="쉼표로 구분: approve,later,revise:텍스트 (비우면 터미널에서 물음)")
+    p.add_argument("--model", default=os.environ.get("ITERLEAF_MODEL"), help="예: groq:openai/gpt-oss-120b")
+    p.add_argument("--mock", action="store_true")
+    p.add_argument("--max-hours", type=float)
+    p.add_argument("--goal")
+    p.add_argument("--habits", help="세미콜론으로 구분")
+    a = p.parse_args()
+    if a.cmd == "reset":
+        T.reset()
+        if a.relaxed:
+            s = T.load(); s["available_hours"] = {}; T.save(s)
+        print("상태를 샘플로 되돌렸습니다." + (" (시간 부족 없음)" if a.relaxed else "")); return
+    if a.cmd == "undo":
+        print("되돌린 이벤트:", T.undo() or "없음"); return
+    s = T.load()
+    if a.max_hours: s["profile"]["max_daily_hours"] = a.max_hours
+    if a.goal: s["profile"]["goal"] = a.goal
+    if a.habits is not None: s["profile"]["habits"] = [h for h in a.habits.split(";") if h]
+    T.save(s)
+    if a.mock:
+        from .mock import ScriptedModel, script_for
+        model, name = ScriptedModel(script=script_for(E.get(a.event_id))), "mock"
+    elif a.model:
+        model, name = make_model(a.model), a.model
+    else:
+        sys.exit("--model 또는 ITERLEAF_MODEL이 필요합니다(또는 --mock).")
+    rec = run_event(a.event_id, [d for d in a.decisions.split(",") if d], model, interactive=sys.stdin.isatty(), model_name=name)
+    print(f"[{rec['event']['id']}] {rec['outcome']} - {rec['gate']['reason']} | applied={rec['applied']} final_ok={rec['final_response_ok']} | tokens {rec['usage']['total_tokens']}"
+          + (f" | {rec['error']}" if 'error' in rec else ''))
+
+
+if __name__ == "__main__":
+    main()

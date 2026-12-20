@@ -1,0 +1,8 @@
+{"ts": "2026-12-20T22:08:42", "run": "pre-ledger", "calls": 45, "estimate": true, "note": "원장 도입 전 사용량 추정치: check_groq·실행 6건·한도 시험 호출 합(가장 늦은 시각으로 보수적 기록)"}
+{"ts": "2026-12-20T22:26:23", "run": "check_groq", "calls": 2}
+{"ts": "2026-12-20T22:26:40", "run": "e1", "calls": 1}
+{"ts": "2026-12-20T22:26:41", "run": "e1", "calls": 1}
+{"ts": "2026-12-20T22:26:42", "run": "e1", "calls": 1}
+{"ts": "2026-12-20T22:53:05", "run": "shortage-linalg-2026-12-23", "calls": 1}
+{"ts": "2026-12-20T22:53:06", "run": "shortage-linalg-2026-12-23", "calls": 1}
+{"ts": "2026-12-20T22:53:07", "run": "shortage-linalg-2026-12-23", "calls": 1}

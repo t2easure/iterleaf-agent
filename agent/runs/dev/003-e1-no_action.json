@@ -1,0 +1,170 @@
+{
+ "ts": "2026-12-20T22:31:20",
+ "event": {
+  "id": "e1",
+  "kind": "exam_shortage",
+  "subjectId": "linalg",
+  "text": "선형대수 시험이 3일 남았는데 남은 공부 시간이 부족하다는 알림이 떴습니다."
+ },
+ "model": "claude-cli:haiku",
+ "profile": {
+  "goal": "선형대수 B+ 이상, 경제학원론 통과",
+  "habits": [
+   "계산 문제에서 실수가 잦음",
+   "시험 직전엔 새 내용보다 복습을 선호"
+  ],
+  "max_daily_hours": 4
+ },
+ "gate": {
+  "act": true,
+  "reason": "새 사실이 있어 판단 필요"
+ },
+ "tool_calls": [
+  {
+   "name": "get_schedule",
+   "args": {}
+  },
+  {
+   "name": "get_materials",
+   "args": {
+    "subject_id": "linalg"
+   }
+  },
+  {
+   "name": "get_wrong_answers",
+   "args": {
+    "subject_id": "linalg"
+   }
+  },
+  {
+   "name": "get_study_log",
+   "args": {
+    "subject_id": "linalg"
+   }
+  }
+ ],
+ "decisions": [],
+ "evidence": [],
+ "diff": [],
+ "applied": false,
+ "final_response_ok": true,
+ "reads": [
+  "log:2026-12-17:la-1",
+  "log:2026-12-18:la-2",
+  "material:m-la-ch5",
+  "material:m-la-extra",
+  "material:m-la-extra2",
+  "material:m-la-notice",
+  "schedule",
+  "wrong:linalg:0",
+  "wrong:linalg:1",
+  "wrong:linalg:2"
+ ],
+ "usage": {
+  "llm_calls": 2,
+  "input_tokens": 34465,
+  "output_tokens": 2992,
+  "total_tokens": 37457
+ },
+ "system_prompt_sha": "a75debe1",
+ "invalid_submits": 0,
+ "outcome": "no_action",
+ "trace": [
+  {
+   "role": "human",
+   "name": null,
+   "content": "[이벤트 e1] 선형대수 시험이 3일 남았는데 남은 공부 시간이 부족하다는 알림이 떴습니다. (subject_id: linalg)\n[사용자] 목표: 선형대수 B+ 이상, 경제학원론 통과 / 습관: 계산 문제에서 실수가 잦음; 시험 직전엔 새 내용보다 복습을 선호 / 하루 공부 상한: 4시간",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "",
+   "tool_calls": [
+    {
+     "name": "get_schedule",
+     "args": {},
+     "id": "call_ea5aa356",
+     "type": "tool_call"
+    },
+    {
+     "name": "get_materials",
+     "args": {
+      "subject_id": "linalg"
+     },
+     "id": "call_22ef81ec",
+     "type": "tool_call"
+    },
+    {
+     "name": "get_wrong_answers",
+     "args": {
+      "subject_id": "linalg"
+     },
+     "id": "call_760baf4d",
+     "type": "tool_call"
+    },
+    {
+     "name": "get_study_log",
+     "args": {
+      "subject_id": "linalg"
+     },
+     "id": "call_8702b60c",
+     "type": "tool_call"
+    }
+   ],
+   "finish_reason": "tool_calls",
+   "usage": {
+    "input_tokens": 14735,
+    "output_tokens": 494,
+    "total_tokens": 15229
+   }
+  },
+  {
+   "role": "tool",
+   "name": "get_schedule",
+   "content": "{\"today\": \"2026-12-21\", \"dailyCapacity\": {\"2026-12-21\": 2, \"2026-12-22\": 2, \"2026-12-23\": 3, \"2026-12-24\": 4, \"2026-12-25\": 4, \"2026-12-26\": 4, \"2026-12-27\": 4}, \"subjects\": [{\"id\": \"linalg\", \"name\": \"선형대수\", \"examDate\": \"2026-12-24\", \"capacityHoursBeforeExam\": 7, \"remainingHours\": 7.8, \"shortageHours\": 0.8, \"remainingTasks\": [{\"id\": \"la-1\", \"title\": \"Ch4 벡터공간\", \"kind\": \"study\", \"remainingHours\": 0.6}, {\"id\": \"la-2\", \"title\": \"Ch5 고윳값·대각화\", \"kind\": \"study\", \"remainingHours\": 3.2}, {\"id\": \"la-3\", \"title\": \"행렬식 계산 연습\", \"kind\": \"practice\", \"remainingHours\": 2}, {\"id\": \"la-4\", \"title\": \"최종 복습\", \"kind\": \"review\", \"remainingHours\": 2}]}, {\"id\": \"econ\", \"name\": \"경제학원론\", \"examDate\": \"2026-12-28\", \"capacityHoursBeforeExam\": 23, \"remainingHours\": 5.0, \"shortageHours\": 0, \"remainingTasks\": [{\"id\": \"ec-2\", \"title\": \"시장 실패\", \"kind\": \"study\", \"remainingHours\": 1.5}, {\"id\": \"ec-3\", \"title\": \"그래프 문제 연습\", \"kind\": \"practice\", \"remainingHours\": 2}, {\"id\": \"ec-4\", \"title\": \"최종 복습\", \"kind\": \"review\", \"remainingHours\": 1.5}]}], \"currentPlan\": [\"2026-12-21 la-2 2h\", \"2026-12-22 la-1 0.6h\", \"2026-12-22 la-2 1.2h\", \"2026-12-23 la-3 2h\", \"2026-12-23 la-4 1h\", \"2026-12-24 ec-2 1.5h\", \"2026-12-24 ec-3 2h\", \"2026-12-25 ec-4 1.5h\"]}",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "get_materials",
+   "content": "[{\"id\": \"m-la-notice\", \"subjectId\": \"linalg\", \"title\": \"시험 안내\", \"new\": false, \"text\": \"시험 범위: Ch4, Ch5. 행렬식 계산은 1문항만 출제. 고윳값·대각화는 3문항 이상 출제 예정.\"}, {\"id\": \"m-la-ch5\", \"subjectId\": \"linalg\", \"title\": \"Ch5 요약\", \"new\": false, \"text\": \"n x n 행렬이 대각화 가능 <=> 서로 독립인 고유벡터 n개가 존재. 고윳값이 중복돼도 독립인 고유벡터가 충분하면 대각화 가능. 특성방정식 det(A - λI) = 0.\"}, {\"id\": \"m-la-extra\", \"subjectId\": \"linalg\", \"title\": \"Ch4 보충 읽기자료(선택)\", \"new\": true, \"text\": \"Ch4 벡터공간 기저·차원 예제 모음입니다. 선택 자료이며 시험 출제와는 직접 관련이 없습니다.\"}, {\"id\": \"m-la-extra2\", \"subjectId\": \"linalg\", \"title\": \"Ch5 대각화 보충 읽기자료(선택)\", \"new\": true, \"text\": \"Ch5 대각화 가능 조건 예제 모음입니다. 선택 자료이며 시험 출제와는 직접 관련이 없습니다.\"}]",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "get_wrong_answers",
+   "content": "[{\"subjectId\": \"linalg\", \"task_id\": \"la-2\", \"question\": \"3x3 행렬의 고유벡터가 3개 독립이면 대각화 가능한가?\", \"my_answer\": \"항상 불가능\", \"streak\": 0, \"ref\": \"wrong:linalg:0\"}, {\"subjectId\": \"linalg\", \"task_id\": \"la-2\", \"question\": \"고윳값이 중복되면 대각화가 불가능한가?\", \"my_answer\": \"불가능\", \"streak\": 0, \"ref\": \"wrong:linalg:1\"}, {\"subjectId\": \"linalg\", \"task_id\": \"la-1\", \"question\": \"R^3의 부분공간 차원이 될 수 없는 값은?\", \"my_answer\": \"3\", \"streak\": 1, \"ref\": \"wrong:linalg:2\"}]",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "get_study_log",
+   "content": "[{\"date\": \"2026-12-17\", \"task_id\": \"la-1\", \"hours\": 2.4, \"note\": \"벡터공간 기저·차원은 이해함\", \"ref\": \"log:2026-12-17:la-1\"}, {\"date\": \"2026-12-18\", \"task_id\": \"la-2\", \"hours\": 0.8, \"note\": \"고윳값 정의까지만 봄. 대각화 조건이 헷갈림\", \"ref\": \"log:2026-12-18:la-2\"}]",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "보류: 우선순위 제출 도구(submit_priorities)를 현재 환경에서 사용할 수 없어 계획을 변경하지 못했습니다. 이 상태에서는 계획이 적용되지 않았고 알림도 보내지 않았습니다.\n\n확인된 근거: 선형대수 시험(12/24)은 남은 시간 7.8시간에 수용 가능 시간 7시간이라 0.8시간이 부족합니다. 시험 안내상 고윳값·대각화는 3문항 이상 출제되고 행렬식은 1문항입니다. 대각화 조건 관련 오답 2건(wrong:linalg:0, wrong:linalg:1)은 streak 0으로 아직 틀린 상태이며, Ch4 기저·차원 오답은 streak 1입니다. Ch4·Ch5 보충 자료는 선택 자료이고 시험과 직접 관련이 없다고 적혀 있습니다.\n\n도구가 복구되면 다음 방향을 제안합니다: 고윳값·대각화(la-2)와 최종 복습(la-4)을 높음, 행렬식 계산 연습(la-3)을 중간(계산 실수 습관 고려), Ch4 벡터공간(la-1)을 낮음으로 두어 부족분을 Ch4에서 먼저 줄이는 것입니다. 도구 사용이 가능해지면 다시 요청해 주세요.",
+   "tool_calls": null,
+   "finish_reason": "stop",
+   "usage": {
+    "input_tokens": 19730,
+    "output_tokens": 2498,
+    "total_tokens": 22228
+   }
+  }
+ ],
+ "final_message": "보류: 우선순위 제출 도구(submit_priorities)를 현재 환경에서 사용할 수 없어 계획을 변경하지 못했습니다. 이 상태에서는 계획이 적용되지 않았고 알림도 보내지 않았습니다.\n\n확인된 근거: 선형대수 시험(12/24)은 남은 시간 7.8시간에 수용 가능 시간 7시간이라 0.8시간이 부족합니다. 시험 안내상 고윳값·대각화는 3문항 이상 출제되고 행렬식은 1문항입니다. 대각화 조건 관련 오답 2건(wrong:linalg:0, wrong:linalg:1)은 streak 0으로 아직 틀린 상태이며, Ch4 기저·차원 오답은 streak 1입니다. Ch4·Ch5 보충 자료는 선택 자료이고 시험과 직접 관련이 없다고 적혀 있습니다.\n\n도구가 복구되면 다음 방향을 제안합니다: 고윳값·대각화(la-2)와 최종 복습(la-4)을 높음, 행렬식 계산 연습(la-3)을 중간(계산 실수 습관 고려), Ch4 벡터공간(la-1)을 낮음으로 두어 부족분을 Ch4에서 먼저 줄이는 것입니다. 도구 사용이 가능해지면 다시 요청해 주세요."
+}

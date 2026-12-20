@@ -1,0 +1,35 @@
+# main에 올릴 때마다 단일 HTML 체험판을 GitHub Pages(https://t2easure.github.io/Iterleaf/)에 올린다.
+# 처음 한 번: 저장소 Settings › Pages › Source를 "GitHub Actions"로.
+name: demo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test # 테스트가 하나라도 실패하면 여기서 멈춰 배포하지 않는다
+      - run: npm run build:html
+      - run: mkdir -p site && cp share/study-planner.html site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
