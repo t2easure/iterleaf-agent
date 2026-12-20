@@ -73,3 +73,12 @@ agent/data/live/
 # 시연 모드 데이터(실제 데이터와 분리)
 /.demo/
 agent/data/demo-live/
+
+# 평가 실행 임시 폴더
+agent/eval/work/
+
+# Agent 실행 기록: 실제 사용 기록에는 공부 기록·오답·자료 본문이 들어가므로 올리지 않는다.
+# 제출할 기록은 agent/runs/submission/ 에 골라 둔다(가상 시연 데이터만).
+agent/runs/*
+!agent/runs/README.md
+!agent/runs/submission/

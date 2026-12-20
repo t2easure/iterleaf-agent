@@ -8,6 +8,17 @@ from . import events as E, tools as T
 
 MAX_LLM_CALLS = int(os.environ.get("ITERLEAF_MAX_LLM_CALLS", 14))  # 실행 1건당 실제 LLM 호출 상한(승인 뒤 재개 포함)
 DAILY_CAP = int(os.environ.get("ITERLEAF_DAILY_CAP", 90))  # 무료 일일 한도(100)에 여유를 둔 하루 상한
+MAX_INPUT_TOKENS = int(os.environ.get("ITERLEAF_MAX_INPUT_TOKENS", 6000))  # 요청당 입력 추정 상한(무료 등급 요청당 8,000토큰 제한, 공급자 추정치가 더 크게 나온 적이 있음)
+TOOL_TOKENS = 1600  # 요청마다 붙는 도구 정의(측정값 약 1,540)
+
+
+def estimate_tokens(messages) -> int:
+    text = "".join(str(getattr(m, "content", "")) + json.dumps(getattr(m, "tool_calls", None) or [], ensure_ascii=False) for m in messages)
+    try:
+        import tiktoken
+        return len(tiktoken.get_encoding("o200k_base").encode(text)) + TOOL_TOKENS
+    except Exception:  # 토크나이저가 없으면 보수적으로 어림한다
+        return int(len(text) / 1.5) + TOOL_TOKENS
 
 
 def runs_dir() -> Path:
@@ -48,10 +59,14 @@ class CallCap(BaseCallbackHandler):
     raise_error = True
 
     def __init__(self, run: str, count_daily: bool):
-        self.n, self.run, self.daily = 0, run, count_daily
+        self.n, self.run, self.daily, self.est = 0, run, count_daily, []
 
     def on_chat_model_start(self, serialized, messages, **kw):
         self.n += 1
+        est = estimate_tokens(messages[0] if messages else [])
+        self.est.append(est)
+        if est > MAX_INPUT_TOKENS:  # 보내 봐야 거부될 요청은 보내지 않는다
+            raise RuntimeError(f"input token budget exceeded (~{est} > {MAX_INPUT_TOKENS}); not calling")
         if self.n > MAX_LLM_CALLS:
             raise RuntimeError(f"per-run LLM call cap reached ({MAX_LLM_CALLS})")
         if self.daily:
@@ -86,7 +101,7 @@ def make_model(spec: str):
         if os.environ.get("ITERLEAF_ALLOW_GROQ") != "1":  # 개발 중 무료 한도 보호: 명시적으로 허용할 때만
             raise RuntimeError("Groq 호출이 막혀 있어요(ITERLEAF_ALLOW_GROQ=1일 때만 호출)")
         from langchain_groq import ChatGroq
-        return ChatGroq(model=spec[5:], temperature=0, max_retries=2, reasoning_effort=os.environ.get("ITERLEAF_REASONING", "low"))
+        return ChatGroq(model=spec[5:], temperature=0, max_retries=0, reasoning_effort=os.environ.get("ITERLEAF_REASONING", "low"))
     return spec
 
 
@@ -129,7 +144,12 @@ def _tool_ok(msgs: list, name: str, marker: str) -> bool:
 def run_event(event_id: str, decisions: list[str], model, interactive: bool = False, model_name: str = "", decider=None, on_step=None) -> dict:
     """decider(proposal) -> 'approve' | 'later' | 'revise:<요청>' : 승인 대기를 웹 UI 같은 외부에서 받을 때 쓴다."""
     s, ev = T.load(), E.get(event_id)
+    # 함께 생긴 일 중 하나라도 새것이면 판단한다(주 사건이 중복이라고 묶인 새 사건까지 묻히지 않게)
     act, reason = E.gate(s, ev)
+    if not act:
+        fresh = next((r for r in ev.get("related", []) if E.gate(s, r)[0]), None)
+        if fresh:
+            act, reason = True, f"함께 생긴 새 일: {fresh['text']}"
     provider = model_name.split(":")[0] if model_name else "none"
     rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": ev, "model": model_name, "provider": provider,
            "purpose": "final" if provider in ("groq", "none") else "dev",  # 제출용 기록은 Groq 실행(과 LLM을 부르지 않은 침묵)뿐
@@ -161,10 +181,14 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
                 prop = {"kind": draft.get("kind", "plan"), "summary": args["summary"], "brief": args["exam_brief_md"], "evidence": draft["evidence"], "diff": diff,
                         "evidence_labels": [{"ref": r, "label": T.ref_label(st, r)} for r in draft["evidence"]],
                         "observations": draft.get("observations", []), "personalization": draft.get("personalization", ""), "review": draft.get("review", []),
+                        "personal_reads": [{"ref": r, "label": T.ref_label(st, r)} for r in T.read_state()["refs"] if r.startswith(("trait:", "memory:", "profile"))],
                         "cuts": draft["cuts"], "priorities": draft.get("priorities"), "subject_id": draft.get("subject_id"),
                         "plan_before": st["plan"], "plan_after": draft["plan"]}
                 d = todo.pop(0) if todo else (decider(prop) if decider else ask(args, draft, diff) if interactive else "hold")
                 rec["decisions"].append(d)
+                if d.startswith("revise:"):  # 수정 요청 뒤에는 재제출 상한을 새로 센다
+                    with T._LOCK:
+                        rs0 = T.read_state(); rs0["invalid"] = 0; T._write_reads(rs0)
                 result = agent.invoke(Command(resume={"decisions": [parse(d)]}), cfg)
             msgs = result["messages"]
         except Exception as ex:  # 실패도 기록으로 남긴다(원인 분석용). 적용 여부는 도구 결과로 따로 판정한다.
@@ -187,6 +211,7 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
         else:
             rec["outcome"] = "no_action"
         fill(rec, msgs)
+        rec["usage"]["est_input_tokens"] = cap.est  # 요청마다 보낸 입력의 추정 토큰(o200k)
         if rec["outcome"] != "error":
             s = T.load()
             for e in [ev, *ev.get("related", [])]:  # 함께 판단한 사건도 같은 결과로 표시한다
@@ -197,7 +222,12 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
     d = runs_dir() / ("dev" if rec["purpose"] == "dev" else "")  # claude-cli·mock 기록은 runs/dev/ 에 따로 둔다
     d.mkdir(parents=True, exist_ok=True)
     n = len(list(d.glob("*.json"))) + 1
-    (d / f"{n:03d}-{event_id}-{rec['outcome']}.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1))
+    while list(d.glob(f"{n:03d}-*.json")):  # 지워진 번호가 있어도 기존 기록을 덮어쓰지 않는다
+        n += 1
+    name = f"{n:03d}-{event_id}-{rec['outcome']}.json"
+    rec["data_dir"] = T.data_dir().name  # 같은 데이터(실제·시연·평가)의 기록만 지난 반응으로 쓴다
+    rec["record_file"] = str((d / name).relative_to(runs_dir()))
+    (d / name).write_text(json.dumps(rec, ensure_ascii=False, indent=1))
     return rec
 
 

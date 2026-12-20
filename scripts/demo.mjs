@@ -6,7 +6,7 @@ import path from "node:path";
 const root = path.dirname(path.dirname(new URL(import.meta.url).pathname));
 const env = { ...process.env, ITERLEAF_DATA_DIR: path.join(root, ".demo", "app"), ITERLEAF_AGENT_URL: "http://127.0.0.1:8766", NEXT_PUBLIC_ITERLEAF_DEMO: "1" };
 const kids = [
-  spawn(path.join(root, "agent/.venv/bin/python"), ["-m", "iterleaf_agent.server", "--port", "8766"], { cwd: path.join(root, "agent"), stdio: "inherit", env: { ...env, ITERLEAF_DATA: path.join(root, "agent/data/demo-live"), ITERLEAF_APP_FILES: path.join(root, ".demo", "app", "files") } }),
+  spawn(path.join(root, "agent/.venv/bin/python"), ["-m", "iterleaf_agent.server", "--port", "8766"], { cwd: path.join(root, "agent"), stdio: "inherit", env: { ...env, ITERLEAF_DATA: path.join(root, "agent/data/demo-live"), ITERLEAF_APP_FILES: path.join(root, ".demo", "app", "files"), ITERLEAF_RUNS: path.join(root, "agent/runs/demo") } }),
   spawn("npx", ["next", "dev", "-H", "127.0.0.1", "-p", "3100"], { cwd: root, stdio: "inherit", env }),
 ];
 console.log("시연 모드: http://127.0.0.1:3100 (실제 데이터와 분리)");

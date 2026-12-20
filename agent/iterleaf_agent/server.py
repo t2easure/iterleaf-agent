@@ -10,7 +10,7 @@ WAIT_SECONDS = 1800  # 사용자가 답하지 않으면 '나중에'로 처리
 MAX_BODY = 2_000_000
 KINDS = {"exam_shortage", "material", "chatter", "weak_concept", "exam_eve", "pace"}
 SCOPES = {"exam", "subject", "always"}  # 기억 범위: 이번 시험만 / 이 과목 / 항상
-LABEL = {"applied": "적용", "held": "나중에", "rejected": "수정 요청 후 종료", "reverted": "되돌림", "superseded": "다른 일정으로 바뀜", "silent_agent": "알리지 않음"}
+LABEL = {"stale": "상태가 바뀌어 다시 확인", "applied": "적용", "held": "나중에", "rejected": "수정 요청 후 종료", "reverted": "되돌림", "superseded": "다른 일정으로 바뀜", "silent_agent": "알리지 않음"}
 RUNS: dict[str, "Run"] = {}
 LOCK = threading.Lock()
 
@@ -20,6 +20,7 @@ class Run:
         self.id, self.event_id, self.model = uuid.uuid4().hex[:8], event_id, model
         self.status, self.steps, self.proposal, self.result, self.error = "running", [], None, None, None
         self.revisions, self.decision, self.evt = 0, None, threading.Event()
+        self.record_file: str | None = None
 
     def decide(self, prop: dict) -> str:
         self.proposal, self.status, self.decision = prop, "awaiting", None
@@ -78,10 +79,10 @@ def save_memory(items: list[dict]) -> None:
 
 
 def past_feedback() -> list[dict]:
-    """지난 Agent 제안과 사용자 반응(과목별): 다음 판단에 참고한다"""
+    """지난 Agent 제안과 사용자 반응(과목별): 다음 판단에 참고한다. 같은 데이터 폴더의 제출용(실제 모델·사용자) 기록만 쓴다"""
     out = []
     for r in records():
-        if r["outcome"] in LABEL and r.get("subjectId"):
+        if r["outcome"] in LABEL and r.get("subjectId") and r["purpose"] == "final" and r.get("data_dir") == T.data_dir().name:
             out.append({"subjectId": r["subjectId"], "date": r["ts"][:10], "situation": r.get("text") or r["event"], "response": LABEL[r["outcome"]],
                         **({"user_request": r["revise"]} if r.get("revise") else {})})
     return out[:12]
@@ -119,6 +120,7 @@ def worker(run: Run) -> None:
         else:
             model = R.make_model(run.model)
         rec = R.run_event(run.event_id, [], model, model_name=run.model, decider=run.decide, on_step=run.steps.append)
+        run.record_file = rec.get("record_file")
         keys = ("outcome", "applied", "final_response_ok", "gate", "usage", "provider", "purpose", "summary", "cuts", "diff", "evidence", "error", "final_message")
         run.result = {k: rec.get(k) for k in keys}
         run.result["silence"] = next((c["args"] for c in rec["tool_calls"] if c["name"] == "decide_no_action"), None)
@@ -133,11 +135,12 @@ def records() -> list[dict]:
     for f in [*d.glob("*.json"), *(d / "dev").glob("*.json")]:
         r = json.loads(f.read_text())
         out.append({"file": str(f.relative_to(d)), "ts": r["ts"], "event": r["event"]["id"], "text": r["event"].get("text"), "outcome": r["outcome"],
-                    "subjectId": r["event"].get("subjectId"), "kind": r["event"].get("kind"), "summary": r.get("summary"),
+                    "subjectId": r["event"].get("subjectId"), "kind": r["event"].get("kind"), "summary": r.get("summary"), "data_dir": r.get("data_dir"),
                     "revise": next((x[7:] for x in r.get("decisions", []) if x.startswith("revise:")), None),
                     "provider": r.get("provider", "groq"), "purpose": "dev" if f.parent.name == "dev" else r.get("purpose", "v1"),  # purpose 없는 기록 = 옛 구조(v1)
                     "tokens": r["usage"]["total_tokens"],
-                    "gate": r["gate"]["reason"], "model": r["model"]})
+                    "gate": r["gate"]["reason"], "model": r["model"], "app_applied": r.get("app_applied"),
+                    **({"brief": r.get("brief")} if r["outcome"] == "applied" and r.get("brief") and r.get("app_applied") is not False else {})})
     return sorted(out, key=lambda r: r["ts"], reverse=True)[:50]
 
 
@@ -220,6 +223,16 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(400, {"error": "알 수 없는 결정"})
                     run.evt.set()
                     return self.send(200, {"ok": True})
+                if parts[:2] == ["api", "runs"] and parts[3:] == ["confirm"]:  # 앱이 실제로 반영한 결과를 기록에 붙인다
+                    run = RUNS.get(parts[2])
+                    if not run or not run.record_file:
+                        return self.send(409, {"error": "확인할 실행 기록이 없어요"})
+                    f = R.runs_dir() / run.record_file
+                    rec = json.loads(f.read_text())
+                    rec["app_applied"] = bool(b.get("ok"))
+                    rec["app_result"] = b.get("result") if isinstance(b.get("result"), dict) else {}
+                    f.write_text(json.dumps(rec, ensure_ascii=False, indent=1))
+                    return self.send(200, {"ok": True})
                 if parts == ["api", "memory", "reset"]:  # 데모를 처음부터: 처리한 이벤트 기록을 비운다(실행 기록은 남긴다)
                     if active():
                         return self.send(409, {"error": "Agent 실행이 끝난 뒤에 해 주세요"})
@@ -231,18 +244,23 @@ class Handler(BaseHTTPRequestHandler):
                     if not isinstance(eid, str) or not (T.data_dir() / "state.json").exists():
                         return self.send(400, {"error": "event_id가 필요해요"})
                     s = T.load()
-                    gone = {k: v for k, v in s["events"].items() if v["event"] == eid}
-                    s["events"] = {k: v for k, v in s["events"].items() if v["event"] != eid}
+                    evs = json.loads((T.data_dir() / "events.json").read_text()) if (T.data_dir() / "events.json").exists() else []
+                    ids = {eid} | {r["id"] for e in evs if e["id"] == eid for r in e.get("related", [])}  # 함께 판단한 사건도 함께 푼다
+                    gone = {k: v for k, v in s["events"].items() if v["event"] in ids}
+                    s["events"] = {k: v for k, v in s["events"].items() if v["event"] not in ids}
                     T.save(s)
                     model = b.get("model") if isinstance(b.get("model"), str) else ""
                     provider = model.split(":")[0] if model else "none"
                     purpose = "final" if provider in ("groq", "none") else "dev"  # 적용했던 실행과 같은 곳에 남긴다
                     rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": {"id": eid, "text": b.get("text", ""), "subjectId": b.get("subjectId")}, "model": model, "provider": provider,
-                           "purpose": purpose, "outcome": b.get("reason") if b.get("reason") in ("reverted", "superseded", "apply_failed") else "reverted", "applied": False, "final_response_ok": True, "gate": {"act": False, "reason": {"superseded": "다른 일정으로 바뀜", "apply_failed": "앱 반영 실패"}.get(b.get("reason"), "사용자가 앱에서 되돌림")},
+                           "purpose": purpose, "outcome": b.get("reason") if b.get("reason") in ("reverted", "superseded", "apply_failed", "stale") else "reverted", "applied": False, "final_response_ok": True, "gate": {"act": False, "reason": {"superseded": "다른 일정으로 바뀜", "apply_failed": "앱 반영 실패", "stale": "제안 뒤 상태가 바뀌어 다시 확인"}.get(b.get("reason"), "사용자가 앱에서 되돌림")},
                            "tool_calls": [], "reads": [], "evidence": [], "usage": {"llm_calls": 0, "input_tokens": 0, "output_tokens": 0, "total_tokens": 0}, "released": list(gone)}
                     d = R.runs_dir() / ("dev" if purpose == "dev" else "")
                     d.mkdir(parents=True, exist_ok=True)
                     n = len(list(d.glob("*.json"))) + 1
+                    while list(d.glob(f"{n:03d}-*.json")):
+                        n += 1
+                    rec["data_dir"] = T.data_dir().name
                     (d / f"{n:03d}-{eid}-{rec['outcome']}.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1))
                     return self.send(200, {"ok": True, "released": len(gone)})
                 if parts == ["api", "memory"]:  # 사용자가 기억하라고 고른 요청만 저장한다(범위 포함)

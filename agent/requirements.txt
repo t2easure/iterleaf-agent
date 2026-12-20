@@ -5,3 +5,4 @@ langchain-anthropic
 pytest
 langchain-ollama
 langchain-groq
+tiktoken

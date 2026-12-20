@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Schedule } from "@/lib/scheduler";
 import { useStore } from "@/lib/store";
 import { useSide } from "@/lib/side";
@@ -25,6 +26,8 @@ export const OUTCOME: Record<string, string> = {
   error: "끝까지 처리하지 못했어요", no_action: "바꿀 것이 없었어요", failed_validation: "제안을 만들지 못했어요", reverted: "되돌렸어요", superseded: "다른 일정으로 바뀌었어요", apply_failed: "앱에 반영하지 못했어요",
 };
 const SCOPE: Record<string, string> = { exam: "이번 시험만", subject: "이 과목에", always: "항상" };
+/** 시트는 문서 맨 위에 띄운다(카드의 등장 애니메이션 안에 있으면 화면을 덮지 못하고 다른 내용 아래로 깔린다) */
+const Float = ({ children }: { children: ReactNode }) => (typeof document === "undefined" ? null : createPortal(children, document.body));
 const devOn = () => typeof window !== "undefined" && localStorage.getItem(DEV) === "1";
 
 function Brief({ md }: { md: string }) {
@@ -67,6 +70,7 @@ function Evidence({ items }: { items: { ref: string; label: string }[] }) {
 export function AgentCard({ schedule, today }: { schedule: Schedule; today: string }) {
   const tasks = useStore((s) => s.tasks), subjects = useStore((s) => s.subjects), savedAt = useStore((s) => s.savedPlan?.at);
   const wrong = useSide((s) => s.wrong);
+  const materials = useStore((s) => s.materials); // 새 자료는 일정을 바꾸지 않으므로 따로 지켜본다
   const [cfg, setCfg] = useState<AgentConfig | null>(null);
   const [offline, setOffline] = useState(false);
   const [runId, setRunId] = useState<string | null>(null);
@@ -84,6 +88,9 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
   const [err, setErr] = useState("");
   const [ready, setReady] = useState(false); // 저장된 설정(모델·자동 확인)을 읽기 전에는 아무것도 보내지 않는다
   const [deciding, setDeciding] = useState(false);
+  const [retry, setRetry] = useState<string[] | null>(null); // 오류로 끝난 사건: 사용자가 다시 확인할 수 있게
+  const relOf = (runId: string): string[] => { try { return JSON.parse(localStorage.getItem(`iterleaf-agent-rel-${runId}`) ?? "[]"); } catch { return []; } };
+  const holdIds = (ids: string[]) => { const s = readSent(); for (const id of ids) s[id] = { at: Date.now(), held: true }; writeSent(s); setSent(s); };
 
   useEffect(() => {
     setSent(readSent());
@@ -98,7 +105,7 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
       const c = await agentApi<AgentConfig>("config");
       setCfg(c); setOffline(false);
       if (c.active_run) setRunId((r) => r ?? c.active_run);
-      setModel((m) => (m && c.models.some((x) => x.id === m) ? m : c.models.find((x) => !x.label.includes("막힘"))?.id ?? "mock"));
+      setModel((m) => (m && c.models.some((x) => x.id === m && !x.label.includes("막힘")) ? m : c.models.find((x) => !x.label.includes("막힘"))?.id ?? "mock")); // 막힌 모델이 저장돼 있으면 바꾼다
     } catch { setOffline(true); }
   }, [ready]);
   useEffect(() => { refresh(); const t = setInterval(refresh, 8000); return () => clearInterval(t); }, [refresh]);
@@ -112,7 +119,12 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
         const v = await agentApi<RunView>(`runs/${runId}`);
         if (stop) return;
         setRun(v);
-        if (v.status === "done" && v.result?.outcome === "held") { const s = readSent(); s[v.event_id] = { at: Date.now(), held: true }; writeSent(s); setSent(s); }
+        if (v.status === "done" && v.result?.outcome === "held") holdIds([v.event_id, ...relOf(v.id)]); // 함께 판단한 사건도 같이 '나중에'
+        if (v.status === "error" || v.result?.outcome === "error") setRetry([v.event_id, ...relOf(v.id)]);
+        if (v.status === "done" && confirmFor.current?.runId === v.id) {
+          const c = confirmFor.current; confirmFor.current = null;
+          agentApi(`runs/${v.id}/confirm`, { ok: c.ok, result: c.result }).catch(() => undefined);
+        }
         if (v.status === "done" || v.status === "error") {
           // 승인한 결과는 decide()가 앱 반영 결과로 이미 보여 준다
           setLast((l) => (l?.result.outcome === "applied" || l?.result.outcome === "apply_failed" ? l : v.result ? { result: v.result, text: eventText, cuts: v.result.cuts } : { result: { outcome: "error", error: v.error ?? "" } as RunResult, text: eventText }));
@@ -130,8 +142,18 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
 
   const pending = useMemo(() => detectEvents(schedule, today).filter((e) => !sent[e.id] || (sent[e.id].held && Date.now() - sent[e.id].at > HOLD_MS)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [schedule, today, sent, wrong]);
+    [schedule, today, sent, wrong, materials]);
 
+  // 시연 모드 전용: 평가용 고정 상태를 뽑는다(npm run demo에서만, 실제 앱에서는 없음)
+  useEffect(() => {
+    if (!DEMO_MODE) return;
+    const w = window as unknown as Record<string, unknown>;
+    w.__iterleafSnapshot = () => snapshot(schedule, today);
+    w.__iterleafTraits = () => learnerTraits(schedule, today);
+    w.__iterleafLoadDemo = (variant: "base" | "relaxed") => { localStorage.setItem(AUTO, "off"); loadDemo(today, variant); };
+  }, [schedule, today]);
+
+  const confirmFor = useRef<{ runId: string; ok: boolean; result: Record<string, unknown> } | null>(null); // 앱 반영 결과를 실행이 끝난 뒤 기록에 붙인다
   const sending = useRef(false); // 자동 확인이 같은 순간 두 번 보내지 않게
   const send = useCallback(async (ev: AgentEvent) => {
     if (sending.current) return;
@@ -145,6 +167,7 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
       await ensureTexts(ev.subjectId);
       const r = await agentApi<{ run_id: string }>("events", { event: { ...ev, related: related.map(({ related: _, ...x }) => x) }, snapshot: snapshot(schedule, today), model: model || "mock" });
       localStorage.setItem(`iterleaf-agent-key-${r.run_id}`, currentKey(today)); // 오래된 제안 확인용
+      localStorage.setItem(`iterleaf-agent-rel-${r.run_id}`, JSON.stringify(related.map((x) => x.id)));
       setRunId(r.run_id);
     } catch (e) { setErr((e as Error).message); } finally { sending.current = false; }
   }, [schedule, today, model, pending]);
@@ -165,7 +188,8 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
       if (decision === "approve" && sentKey && sentKey !== currentKey(today)) {
         // 제안을 받은 뒤 공부 기록·일정이 바뀌었으면 옛 제안을 적용하지 않고 다시 확인한다
         await agentApi(`runs/${run.id}/decision`, { decision: "later" });
-        const s = readSent(); delete s[run.event_id]; writeSent(s); setSent(s);
+        await agentApi("forget", { event_id: run.event_id, text: eventText, model: run.model, subjectId: p.subject_id, reason: "stale" }).catch(() => undefined); // 서버의 '나중에' 표시를 풀어야 바로 다시 확인된다
+        const s = readSent(); for (const id of [run.event_id, ...relOf(run.id)]) delete s[id]; writeSent(s); setSent(s);
         setErr("제안을 받은 뒤 공부 기록이나 일정이 바뀌어서 적용하지 않았어요. 바뀐 상태로 다시 확인할게요.");
         return;
       }
@@ -177,10 +201,12 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
       if (decision === "approve") {
         try {
           const r = applyProposal(p, today, schedule);
+          confirmFor.current = { runId: run.id, ok: true, result: { kind: p.kind, excluded_minutes: p.cuts.reduce((a, c) => a + c.minutes, 0), review_items: p.review.length, saved_plan_at: r.at ?? null } };
           localStorage.setItem(APPLIED, JSON.stringify({ event_id: run.event_id, ...r, text: eventText, model: run.model, subjectId: p.subject_id, kind: p.kind } satisfies Applied));
           setLast({ result: { outcome: "applied" } as RunResult, text: eventText, cuts: p.cuts, kind: p.kind });
         } catch (e) {
           // 서버는 승인을 기록했는데 앱 반영이 실패했다: 기록을 맞추고 다시 확인할 수 있게 둔다
+          confirmFor.current = { runId: run.id, ok: false, result: { error: (e as Error).message } };
           await agentApi("forget", { event_id: run.event_id, text: eventText, model: run.model, subjectId: p.subject_id, reason: "apply_failed" }).catch(() => undefined);
           setLast({ result: { outcome: "apply_failed", error: (e as Error).message } as RunResult, text: eventText });
         }
@@ -212,9 +238,9 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
 
   const subjectOf = (id?: string) => subjects.find((s) => s.id === id);
   const p = run?.status === "awaiting" ? run.proposal : null;
-  const sheetEl = sheet && <AgentSheet today={today} cfg={cfg} model={model} setModel={(m) => { setModel(m); localStorage.setItem(MODEL, m); }}
+  const sheetEl = sheet && <Float><AgentSheet today={today} cfg={cfg} model={model} setModel={(m) => { setModel(m); localStorage.setItem(MODEL, m); }}
     auto={auto} setAuto={(a) => { setAuto(a); localStorage.setItem(AUTO, a ? "on" : "off"); }} busy={!!runId} onClose={() => setSheet(false)}
-    resend={(ev) => send(ev)} schedule={schedule} reloadCfg={refresh} />;
+    resend={(ev) => send(ev)} schedule={schedule} reloadCfg={refresh} /></Float>;
 
   // 제안: 승인 전에는 일정이 바뀌지 않는다
   if (p) {
@@ -241,6 +267,7 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
             <div className="rounded-xl bg-accent-soft px-3.5 py-2.5 text-[13px]">
               <p className="mb-1 text-[12px] font-semibold text-accent-strong">나에게 맞춘 부분</p>
               <p className="text-neutral-800">{p.personalization}</p>
+              {!!p.personal_reads?.length && <p className="mt-1.5 text-[12px] text-neutral-500">참고한 것: {p.personal_reads.map((x) => x.label).join(" · ")}</p>}
             </div>
           )}
         </div>
@@ -303,9 +330,9 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
           </div>
         )}
         {err && <p className="mt-2 text-[12.5px] text-[#b3452f]">{err}</p>}
-        {preview && <ChangesSheet c={{ label: "Agent 제안: 바뀌는 일정", before: schedule, after: { ...schedule, days: proposedDays(p, tasks) } as unknown as Schedule, tasksBefore: tasks,
+        {preview && <Float><ChangesSheet c={{ label: "Agent 제안: 바뀌는 일정", before: schedule, after: { ...schedule, days: proposedDays(p, tasks) } as unknown as Schedule, tasksBefore: tasks,
           tasksAfter: tasks.map((t) => { const c = cutOf(t.id), ex = subjectOf(t.subjectId)?.examDate; return c && ex ? { ...t, excluded: { hours: (t.excluded?.examDate === ex ? t.excluded.hours : 0) + c.minutes / 60, examDate: ex, reason: p.priorities?.find((x) => x.task_id === t.id)?.reason } } : t; }) }}
-          subjects={subjects} onClose={() => setPreview(false)} />}
+          subjects={subjects} onClose={() => setPreview(false)} /></Float>}
         {sheetEl}
       </section>
     );
@@ -337,6 +364,7 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
         <Icon name={o === "applied" ? "check" : quiet ? "moon" : o === "error" || o === "apply_failed" ? "alert" : "sparkles"} className="h-4 w-4 shrink-0 text-accent" />
         <p className="min-w-[min(100%,280px)] flex-1"><b className="font-semibold text-neutral-800">{OUTCOME[o] ?? o}</b>{last.text && <span className="text-neutral-500"> · {last.text}</span>}{detail && <span className="block text-[12.5px] text-neutral-500">{detail}</span>}</p>
         {o === "applied" && last.kind === "review" && <button className={ui.ghost} onClick={undoReview}>되돌리기</button>}
+        {(o === "error" || o === "apply_failed") && retry && <button className={ui.soft} onClick={() => { const s = readSent(); for (const id of retry) delete s[id]; writeSent(s); setSent(s); setRetry(null); setLast(null); }}>다시 확인</button>}
         <button className={ui.ghost} onClick={() => setSheet(true)}>활동</button>
         <button className={ui.icon} onClick={() => setLast(null)} aria-label="닫기"><Icon name="x" className="h-4 w-4" /></button>
         {sheetEl}
@@ -387,7 +415,7 @@ function AgentSheet({ today, cfg, model, setModel, auto, setAuto, busy, onClose,
     if (!canDemo) return;
     try {
       await agentApi("memory/reset", {});
-      await agentApi("profile", { goal: "선형대수 B+ 이상, 경제학원론은 통과", habits: ["계산 문제에서 실수가 잦음", "시험 직전엔 새 내용보다 복습을 선호"] });
+      if (DEMO_MODE) await agentApi("profile", { goal: "선형대수 B+ 이상, 경제학원론은 통과", habits: ["계산 문제에서 실수가 잦음", "시험 직전엔 새 내용보다 복습을 선호"] });
     } catch { /* Agent가 꺼져 있어도 데이터는 불러온다 */ }
     localStorage.removeItem(SENT); localStorage.removeItem(APPLIED);
     loadDemo(today);
@@ -431,6 +459,26 @@ function AgentSheet({ today, cfg, model, setModel, auto, setAuto, busy, onClose,
             </ul>
           </div>
         </section>
+
+        {(() => {
+          // 되돌렸거나 다른 일정으로 바뀐 제안의 공부 방법은 빼고 보여 준다
+          const undone = (r: AgentRecord) => (recs?.records ?? []).some((x) => x.event === r.event && x.ts > r.ts && ["reverted", "superseded", "apply_failed", "stale"].includes(x.outcome));
+          const briefs = (recs?.records ?? []).filter((r) => r.brief && (dev || r.purpose !== "v1") && !undone(r));
+          const latest = [...new Map(briefs.map((r) => [r.subjectId ?? r.event, r])).values()].slice(0, 3);
+          return latest.length ? (
+            <section>
+              <h3 className={`${ui.h2} mb-2`}>준비해 둔 공부 방법</h3>
+              <div className="space-y-2">
+                {latest.map((r) => (
+                  <details key={r.file} className="rounded-xl bg-surface px-4 py-2.5">
+                    <summary className="cursor-pointer text-[13px] font-semibold">{name(r.subjectId) ?? "과목"} · {r.ts.slice(5, 10).replace("-", "/")} 승인</summary>
+                    <div className="mt-2"><Brief md={r.brief!} /></div>
+                  </details>
+                ))}
+              </div>
+            </section>
+          ) : null;
+        })()}
 
         <section>
           <h3 className={`${ui.h2} mb-2`}>최근 Agent 활동</h3>

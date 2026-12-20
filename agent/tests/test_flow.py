@@ -62,7 +62,7 @@ def test_evidence_must_be_read_in_this_run():
     call = lambda ev: json.loads(T.submit_priorities.invoke({"subject_id": "linalg", "priorities": pr, "rationale": "r", "evidence": ev, "observations": ["x"], "personalization": "y"}))
     out = call(["material:m-la-notice"])  # 아직 읽지 않음
     assert not out["ok"] and any("not read" in e for e in out["errors"])
-    T.get_schedule.invoke({}); T.get_materials.invoke({"subject_id": "linalg"})
+    T.get_schedule.invoke({}); T.read_material.invoke({"material_id": "m-la-notice"})
     out = call(["schedule"])  # 읽은 다른 출처가 있는데 schedule만 인용
     assert not out["ok"] and "stop" in out  # 두 번째 오류 -> 재제출 상한
     assert call(["material:m-la-notice"])["ok"] is True
@@ -173,7 +173,7 @@ def test_groq_is_blocked_unless_allowed(monkeypatch):
 def test_parallel_read_tools_do_not_corrupt_reads():
     from concurrent.futures import ThreadPoolExecutor
     T.clear_reads()
-    calls = [lambda: T.get_schedule.invoke({}), lambda: T.get_materials.invoke({"subject_id": "linalg"}),
+    calls = [lambda: T.get_schedule.invoke({}), lambda: T.get_materials.invoke({"subject_id": "linalg"}), lambda: T.read_material.invoke({"material_id": "m-la-notice"}),
              lambda: T.get_wrong_answers.invoke({"subject_id": "linalg"}), lambda: T.get_study_log.invoke({"subject_id": "linalg"})] * 25
     with ThreadPoolExecutor(8) as ex:
         list(ex.map(lambda f: f(), calls))
@@ -216,3 +216,21 @@ def test_held_reopens_after_hold_period_and_key_makes_new_event(monkeypatch):
     assert E.gate(s, ev)[0]  # '나중에'는 시간이 지나면 다시 확인
     E.mark(s, ev, "applied")
     assert not E.gate(s, ev)[0] and E.gate(s, {**ev, "key": "2026-12-24:3"})[0]  # 부족 구간이 바뀌면 새 사건
+
+
+def test_material_with_body_must_be_read_before_citing():
+    T.clear_reads()
+    listed = json.loads(T.get_materials.invoke({"subject_id": "linalg"}))
+    assert listed[0]["has_text"] and "material:m-la-notice" not in T.read_state()["refs"]  # 목록만 보고는 인용할 수 없다
+    T.read_material.invoke({"material_id": "m-la-notice"})
+    assert "material:m-la-notice" in T.read_state()["refs"]
+
+
+def test_allocate_keeps_task_order_and_two_subject_limit():
+    s = T.load()
+    s["unit"] = 0.5
+    plan, _ = T.allocate(s, "linalg", {"la-1": "medium", "la-2": "high", "la-3": "low", "la-4": "medium"})
+    first = {}
+    for e in sorted(plan, key=lambda e: e["date"]):
+        first.setdefault(e["task_id"], e["date"])
+    assert first["la-1"] <= first["la-2"] <= first["la-3"]  # 등급과 상관없이 항목 순서대로 배치(앱이 순서를 어긴 배치를 버린다)

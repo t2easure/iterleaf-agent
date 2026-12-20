@@ -12,7 +12,7 @@ export type Trait = { key: string; subjectId?: string; text: string; evidence: s
 export type PlanItem = { date: string; task_id: string; hours: number };
 export type Priority = { task_id: string; level: "high" | "medium" | "low" | "skip"; reason: string };
 export type Proposal = {
-  kind: "plan" | "review"; evidence_labels: { ref: string; label: string }[]; observations: string[]; personalization: string; review: { ref: string; question: string }[];
+  kind: "plan" | "review"; evidence_labels: { ref: string; label: string }[]; personal_reads?: { ref: string; label: string }[]; observations: string[]; personalization: string; review: { ref: string; question: string }[];
   summary: string; brief: string; evidence: string[]; diff: string[]; cuts: { task_id: string; title: string; minutes: number }[];
   priorities: Priority[]; subject_id: string; plan_before: PlanItem[]; plan_after: PlanItem[];
 };
@@ -27,7 +27,7 @@ export type RunView = {
 };
 export type AgentConfig = { models: { id: string; label: string }[]; profile: { goal: string; habits: string[] }; active_run: string | null; silent_today?: number };
 export type MemoryItem = { id: string; text: string; scope: "exam" | "subject" | "always"; subjectId?: string; examDate?: string; at: string };
-export type AgentRecord = { file: string; ts: string; event: string; text?: string; outcome: string; provider: string; purpose: string; tokens: number; gate: string; model: string };
+export type AgentRecord = { file: string; ts: string; event: string; text?: string; outcome: string; provider: string; purpose: string; tokens: number; gate: string; model: string; subjectId?: string; brief?: string; app_applied?: boolean };
 
 export async function agentApi<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(`/api/agent/${path}`, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -97,7 +97,7 @@ export function snapshot(schedule: Schedule, today: string) {
     available_hours: available,
     plan: schedule.days.flatMap((d) => d.slots.map((x) => ({ date: d.date, task_id: x.taskId, hours: r2(x.hours) }))),
     study_log: st.logs.filter((l) => ids.has(taskSubject.get(l.taskId) ?? "")).slice(-40).map((l) => ({ date: l.date, task_id: l.taskId, hours: r2(l.hoursSpent), note: `진도 ${Math.round(l.fractionDelta * 100)}%` })),
-    wrong_answers: side.wrong.filter((w) => ids.has(w.subjectId)).map((w) => ({ subjectId: w.subjectId, question: w.q, my_answer: w.picked != null ? w.choices[w.picked] ?? "" : "", correct_answer: w.choices[w.answer] ?? "", streak: w.box ?? 0 })),
+    wrong_answers: side.wrong.filter((w) => ids.has(w.subjectId)).map((w) => ({ id: w.id, subjectId: w.subjectId, question: w.q, my_answer: w.picked != null ? w.choices[w.picked] ?? "" : "", correct_answer: w.choices[w.answer] ?? "", streak: w.box ?? 0 })),
     materials: st.materials.filter((m) => ids.has(m.subjectId)).map((m) => ({ id: m.id, subjectId: m.subjectId, title: m.title, new: daysBetween(m.addedAt.slice(0, 10), today) <= 3, text: m.text ?? "" })),
   };
 }
@@ -133,8 +133,9 @@ export function detectEvents(schedule: Schedule, today: string): AgentEvent[] {
 }
 
 export const wrongOf = (ref: string) => {
-  const [, sid, i] = ref.split(":");
-  return useSide.getState().wrong.filter((w) => w.subjectId === sid)[Number(i)];
+  const [, sid, key] = ref.split(":");
+  const list = useSide.getState().wrong.filter((w) => w.subjectId === sid);
+  return list.find((w) => w.id === key) ?? (/^\d+$/.test(key) ? list[Number(key)] : undefined); // 오답 id로 찾는다(제안 뒤 목록이 바뀌어도 같은 문제)
 };
 
 /** 승인한 제안을 앱에 반영한다.
@@ -142,7 +143,7 @@ export const wrongOf = (ref: string) => {
  *  복습: 고른 오답을 오늘의 복습에 올린다(이전 복습 날짜는 되돌릴 수 있게 돌려준다) */
 export function applyProposal(p: Proposal, today: string, schedule: Schedule): { at?: number; prevAt?: number; prevDue?: Record<string, string | undefined> } {
   if (p.kind === "review") {
-    const ws = p.review.map((x) => wrongOf(x.ref)).filter(Boolean);
+    const ws = p.review.map((x) => wrongOf(x.ref)).filter((w): w is Wrong => !!w);
     const prevDue = Object.fromEntries(ws.map((w) => [w.id, w.due]));
     const ids = new Set(ws.map((w) => w.id));
     useSide.setState((s) => ({ wrong: s.wrong.map((w) => (ids.has(w.id) ? { ...w, due: today } : w)) }));
@@ -196,7 +197,7 @@ export const proposedDays = (p: Proposal, tasks: Task[]) => {
 };
 
 // ---------- 시연용 데모 데이터 (가상 과목, 오늘 기준 날짜) ----------
-export function loadDemo(today: string) {
+export function loadDemo(today: string, variant: "base" | "relaxed" = "base") {
   const d = (n: number) => addDays(today, n);
   const subjects: Subject[] = [
     { id: "demo-linalg", name: "선형대수", shortName: "선대", examDate: d(3), color: "#cf7a6d", examName: "기말고사" },
@@ -213,7 +214,8 @@ export function loadDemo(today: string) {
   const mat = (id: string, subjectId: string, title: string, text: string, ago: number): Material => ({ id, subjectId, title, type: "link", url: "", addedAt: `${d(-ago)}T09:00:00.000Z`, linkedTaskIds: [], text });
   useStore.getState().commit("데모 데이터를 불러왔어요", {
     subjects, tasks, pins: [], savedPlan: undefined, order: {},
-    availability: { weekday: 4, weekend: 4, overrides: { [d(0)]: { hours: 2, note: "팀 과제" }, [d(1)]: { hours: 2, note: "팀 과제" }, [d(2)]: { hours: 3, note: "" } } },
+    // relaxed: 시간 부족이 없는 같은 학습 상태(침묵·개입 비교용)
+    availability: { weekday: 4, weekend: 4, overrides: variant === "relaxed" ? {} : { [d(0)]: { hours: 2, note: "팀 과제" }, [d(1)]: { hours: 2, note: "팀 과제" }, [d(2)]: { hours: 3, note: "" } } },
     logs: [log(-4, "demo-la-1", 2.4, 0.8), log(-3, "demo-la-2", 0.8, 0.2), log(-2, "demo-ec-2", 1, 0.4), log(-1, "demo-ec-1", 2, 1)],
     materials: [
       mat("demo-m-la-notice", "demo-linalg", "기말고사 안내", "시험 범위: Ch4, Ch5. 행렬식 계산은 1문항만 출제. 고윳값·대각화는 3문항 이상 출제 예정.", 6),

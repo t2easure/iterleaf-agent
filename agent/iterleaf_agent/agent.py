@@ -1,4 +1,5 @@
-from deepagents import create_deep_agent
+from deepagents import GeneralPurposeSubagentProfile, HarnessProfile, create_deep_agent, register_harness_profile
+from deepagents._models import get_model_provider
 from langgraph.checkpoint.memory import InMemorySaver
 from .tools import ALL_TOOLS
 
@@ -13,7 +14,16 @@ Personalize: weigh stated goal/habits, observed traits (with their evidence), re
 A rejection starting with '보류:' means stop. '수정 요청:' means follow the user's request and resubmit. If a tool returns 'stop', do not call it again."""
 
 
+# 이 Agent는 앱 도구만 쓴다: Deep Agents 기본 파일 도구·서브에이전트를 공식 HarnessProfile로 꺼서
+# 요청마다 붙는 도구 정의를 약 2,500토큰 줄인다(무료 한도의 요청당 8,000토큰 제한 대비).
+UNUSED_TOOLS = frozenset({"ls", "read_file", "write_file", "edit_file", "glob", "grep", "delete", "task", "write_todos", "execute"})
+PROFILE = HarnessProfile(excluded_tools=UNUSED_TOOLS, general_purpose_subagent=GeneralPurposeSubagentProfile(enabled=False))
+
+
 def build_agent(model):
+    provider = get_model_provider(model) if not isinstance(model, str) else model.split(":")[0]
+    if provider:
+        register_harness_profile(provider, PROFILE)
     return create_deep_agent(model=model, tools=ALL_TOOLS, system_prompt=SYSTEM,
                              interrupt_on={"apply_plan": {"allowed_decisions": ["approve", "reject"]}},
                              checkpointer=InMemorySaver())
