@@ -2,12 +2,13 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { DATA_ROOT } from "@/lib/server/dataRoot";
 
 // 브라우저 저장소가 지워져도 남도록, 이 Mac의 study-planner/data 폴더에 자동으로 저장한다. 로컬 전용.
 //   data/autosave.json      가장 최근 상태
 //   data/daily/날짜.json     하루 한 벌 (최근 30일)
 //   data/files/<자료 id>     자료함 파일
-const ROOT = path.join(process.cwd(), "data");
+const ROOT = DATA_ROOT;
 const local = (req: Request) => ["localhost", "127.0.0.1"].includes(new URL(req.url).hostname) && !process.env.VERCEL;
 const safeId = (id: string | null) => (id && /^[\w-]{1,80}$/.test(id) ? id : null);
 

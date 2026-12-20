@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { DATA_ROOT } from "@/lib/server/dataRoot";
 
 // 과목 자료를 임시 폴더에 복사해 두고, 이 Mac의 Claude Code(구독 플랜)에게 질문한다. 로컬 전용.
 type Body = {
@@ -18,7 +19,7 @@ type Body = {
   wrong?: { q: string; why: string; page?: number }[];
   others?: { id: string; name: string }[]; // 다른 과목: 질문이 그쪽 것이면 옮기게
 };
-const FILES = path.join(process.cwd(), "data", "files");
+const FILES = path.join(DATA_ROOT, "files");
 const safeName = (s: string) => s.replace(/[/\\\0]/g, "_").replace(/^\.+/, "").slice(0, 120) || "자료";
 
 export async function POST(req: Request) {

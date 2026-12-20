@@ -23,6 +23,8 @@ export type Task = {
   order: number;
   kind: "study" | "practice" | "review"; // 개념 공부 · 문제풀이 · 복습
   doneFraction: number;
+  /** 이번 시험에서 전략적으로 빼기로 한 시간 (Agent 제안 승인). 예상 시간·진도·준비도는 그대로 두고 일정에서만 뺀다. 시험일이 바뀌면 무효 */
+  excluded?: { hours: number; examDate: string; reason?: string };
   pages?: { materialId: string; start: number; end: number }; // 이 항목을 공부할 자료의 쪽 범위 (진행률을 쪽으로 계산)
 };
 

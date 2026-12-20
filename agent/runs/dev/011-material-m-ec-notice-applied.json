@@ -1,0 +1,299 @@
+{
+ "ts": "2026-12-20T23:33:36",
+ "event": {
+  "id": "material-m-ec-notice",
+  "kind": "material",
+  "text": "경제학원론에 새 자료가 올라왔어요: 공지: 시험 범위 변경",
+  "subjectId": "econ",
+  "material_id": "m-ec-notice"
+ },
+ "model": "mock",
+ "provider": "mock",
+ "purpose": "dev",
+ "profile": {
+  "goal": "선형대수 B+ 이상, 경제학원론은 통과",
+  "habits": [
+   "계산 문제에서 실수가 잦음",
+   "시험 직전엔 새 내용보다 복습을 선호"
+  ],
+  "max_daily_hours": 24
+ },
+ "gate": {
+  "act": true,
+  "reason": "새 사실이 있어 판단 필요"
+ },
+ "tool_calls": [
+  {
+   "name": "get_schedule",
+   "args": {}
+  },
+  {
+   "name": "get_materials",
+   "args": {
+    "subject_id": "econ"
+   }
+  },
+  {
+   "name": "get_wrong_answers",
+   "args": {
+    "subject_id": "econ"
+   }
+  },
+  {
+   "name": "get_study_log",
+   "args": {
+    "subject_id": "econ"
+   }
+  },
+  {
+   "name": "submit_priorities",
+   "args": {
+    "subject_id": "econ",
+    "rationale": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+    "evidence": [
+     "material:m-ec-notice",
+     "wrong:econ:0",
+     "log:2026-12-18:ec-2"
+    ],
+    "priorities": [
+     {
+      "task_id": "ec-2",
+      "level": "high",
+      "reason": "유형 기준(대본)"
+     },
+     {
+      "task_id": "ec-3",
+      "level": "low",
+      "reason": "유형 기준(대본)"
+     },
+     {
+      "task_id": "ec-4",
+      "level": "medium",
+      "reason": "유형 기준(대본)"
+     }
+    ]
+   }
+  },
+  {
+   "name": "apply_plan",
+   "args": {
+    "summary": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+    "exam_brief_md": "# 시험 전날 요약\n- 근거: material:m-ec-notice, wrong:econ:0, log:2026-12-18:ec-2\n"
+   }
+  }
+ ],
+ "decisions": [
+  "approve"
+ ],
+ "evidence": [
+  "material:m-ec-notice",
+  "wrong:econ:0",
+  "log:2026-12-18:ec-2"
+ ],
+ "diff": [
+  "2026-12-24 ec-4: 1.5h -> 0h",
+  "2026-12-26 ec-4: 0.5h -> 2.0h"
+ ],
+ "applied": true,
+ "final_response_ok": true,
+ "reads": [
+  "log:2026-12-18:ec-2",
+  "log:2026-12-19:ec-1",
+  "material:m-ec-notice",
+  "schedule",
+  "wrong:econ:0"
+ ],
+ "usage": {
+  "llm_calls": 4,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "total_tokens": 0
+ },
+ "system_prompt_sha": "a75debe1",
+ "cuts": [],
+ "priorities": [
+  {
+   "task_id": "ec-2",
+   "level": "high",
+   "reason": "유형 기준(대본)"
+  },
+  {
+   "task_id": "ec-3",
+   "level": "low",
+   "reason": "유형 기준(대본)"
+  },
+  {
+   "task_id": "ec-4",
+   "level": "medium",
+   "reason": "유형 기준(대본)"
+  }
+ ],
+ "summary": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+ "brief": "# 시험 전날 요약\n- 근거: material:m-ec-notice, wrong:econ:0, log:2026-12-18:ec-2\n",
+ "invalid_submits": 0,
+ "outcome": "applied",
+ "trace": [
+  {
+   "role": "human",
+   "name": null,
+   "content": "[이벤트 material-m-ec-notice] 경제학원론에 새 자료가 올라왔어요: 공지: 시험 범위 변경 (subject_id: econ)\n[사용자] 목표: 선형대수 B+ 이상, 경제학원론은 통과 / 습관: 계산 문제에서 실수가 잦음; 시험 직전엔 새 내용보다 복습을 선호 / 하루 공부 상한: 24시간",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "",
+   "tool_calls": [
+    {
+     "name": "get_schedule",
+     "args": {},
+     "id": "c0",
+     "type": "tool_call"
+    },
+    {
+     "name": "get_materials",
+     "args": {
+      "subject_id": "econ"
+     },
+     "id": "c1",
+     "type": "tool_call"
+    },
+    {
+     "name": "get_wrong_answers",
+     "args": {
+      "subject_id": "econ"
+     },
+     "id": "c2",
+     "type": "tool_call"
+    },
+    {
+     "name": "get_study_log",
+     "args": {
+      "subject_id": "econ"
+     },
+     "id": "c3",
+     "type": "tool_call"
+    }
+   ],
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "get_schedule",
+   "content": "{\"today\": \"2026-12-20\", \"dailyCapacity\": {\"2026-12-20\": 2, \"2026-12-21\": 2, \"2026-12-22\": 3, \"2026-12-23\": 4, \"2026-12-24\": 4, \"2026-12-25\": 4, \"2026-12-26\": 4}, \"subjects\": [{\"id\": \"linalg\", \"name\": \"선형대수\", \"examDate\": \"2026-12-23\", \"capacityHoursBeforeExam\": 7, \"remainingHours\": 8.8, \"shortageHours\": 2.5, \"remainingTasks\": [{\"id\": \"la-1\", \"title\": \"Ch4 벡터공간\", \"kind\": \"study\", \"remainingHours\": 0.6}, {\"id\": \"la-2\", \"title\": \"Ch5 고윳값·대각화\", \"kind\": \"study\", \"remainingHours\": 3.2}, {\"id\": \"la-3\", \"title\": \"행렬식 계산 연습\", \"kind\": \"practice\", \"remainingHours\": 2}, {\"id\": \"la-4\", \"title\": \"최종 복습\", \"kind\": \"review\", \"remainingHours\": 3}]}, {\"id\": \"econ\", \"name\": \"경제학원론\", \"examDate\": \"2026-12-27\", \"capacityHoursBeforeExam\": 23, \"remainingHours\": 5.5, \"shortageHours\": 0, \"remainingTasks\": [{\"id\": \"ec-2\", \"title\": \"시장 실패\", \"kind\": \"study\", \"remainingHours\": 1.5}, {\"id\": \"ec-3\", \"title\": \"그래프 문제 연습\", \"kind\": \"practice\", \"remainingHours\": 2}, {\"id\": \"ec-4\", \"title\": \"최종 복습\", \"kind\": \"review\", \"remainingHours\": 2}]}], \"currentPlan\": [\"2026-12-20 la-1 1h\", \"2026-12-20 la-2 1h\", \"2026-12-21 la-2 2h\", \"2026-12-22 la-4 3h\", \"2026-12-23 ec-2 1.5h\", \"2026-12-23 ec-3 2h\", \"2026-12-24 ec-4 1.5h\", \"2026-12-26 ec-4 0.5h\"]}",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "get_materials",
+   "content": "[{\"id\": \"m-ec-notice\", \"subjectId\": \"econ\", \"title\": \"공지: 시험 범위 변경\", \"new\": true, \"text\": \"기말 범위에서 '시장 실패' 중 공공재 파트가 추가되었고, 그래프 문제 비중이 40%로 늘었습니다. 최종 복습 시 공공재·외부효과를 우선하세요.\"}]",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "get_wrong_answers",
+   "content": "[{\"subjectId\": \"econ\", \"question\": \"공공재가 시장에서 과소공급되는 이유는?\", \"my_answer\": \"수요가 없어서\", \"correct_answer\": \"무임승차 때문에\", \"streak\": 0, \"ref\": \"wrong:econ:0\"}]",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "get_study_log",
+   "content": "[{\"date\": \"2026-12-18\", \"task_id\": \"ec-2\", \"hours\": 1, \"note\": \"진도 40%\", \"ref\": \"log:2026-12-18:ec-2\"}, {\"date\": \"2026-12-19\", \"task_id\": \"ec-1\", \"hours\": 2, \"note\": \"진도 100%\", \"ref\": \"log:2026-12-19:ec-1\"}]",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "",
+   "tool_calls": [
+    {
+     "name": "submit_priorities",
+     "args": {
+      "subject_id": "econ",
+      "rationale": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+      "evidence": [
+       "material:m-ec-notice",
+       "wrong:econ:0",
+       "log:2026-12-18:ec-2"
+      ],
+      "priorities": [
+       {
+        "task_id": "ec-2",
+        "level": "high",
+        "reason": "유형 기준(대본)"
+       },
+       {
+        "task_id": "ec-3",
+        "level": "low",
+        "reason": "유형 기준(대본)"
+       },
+       {
+        "task_id": "ec-4",
+        "level": "medium",
+        "reason": "유형 기준(대본)"
+       }
+      ]
+     },
+     "id": "c10",
+     "type": "tool_call"
+    }
+   ],
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "submit_priorities",
+   "content": "{\"ok\": true, \"cutMinutes\": [], \"diff\": [\"2026-12-24 ec-4: 1.5h -> 0h\", \"2026-12-26 ec-4: 0.5h -> 2.0h\"]}",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "",
+   "tool_calls": [
+    {
+     "name": "apply_plan",
+     "args": {
+      "summary": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+      "exam_brief_md": "# 시험 전날 요약\n- 근거: material:m-ec-notice, wrong:econ:0, log:2026-12-18:ec-2\n"
+     },
+     "id": "c11",
+     "type": "tool_call"
+    }
+   ],
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "tool",
+   "name": "apply_plan",
+   "content": "{\"applied\": true, \"brief_file\": \"/Users/yeonji/Desktop/iterleaf-agent/agent/out/briefs/brief-1797777223980.md\", \"summary\": \"대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.\"}",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "승인된 일정을 적용했습니다.",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  }
+ ],
+ "final_message": "승인된 일정을 적용했습니다."
+}

@@ -91,4 +91,29 @@ def test_bad_input_and_safety(srv):
     assert call(srv, "/api/record?file=../../etc/passwd")[0] == 404
     wait(srv, start(srv, "e4"), {"done"})
     assert call(srv, "/api/evidence?ref=material:m-la-notice")[1]["kind"] == "공지·자료"
-    assert call(srv, "/api/records")[1]["records"]
+    recs = call(srv, "/api/records")[1]["records"]
+    assert recs and all(isinstance(r["tokens"], int) and r["purpose"] in ("final", "dev", "v1") for r in recs)
+
+
+def test_forget_releases_event_and_records_revert(srv):
+    run = start(srv, "e1")
+    wait(srv, run, {"awaiting"})
+    call(srv, f"/api/runs/{run}/decision", {"decision": "approve"})
+    wait(srv, run, {"done"})
+    code, r = call(srv, "/api/forget", {"event_id": EV["e1"]["id"], "text": "되돌림", "model": "mock"})
+    assert code == 200 and r["released"] == 1
+    assert any(x["outcome"] == "reverted" and x["purpose"] == "dev" for x in call(srv, "/api/records")[1]["records"])  # 대본 모델 실행의 되돌림은 개발 기록
+    assert wait(srv, start(srv, "e1"), {"awaiting"})  # 되돌린 뒤에는 같은 사건을 다시 확인한다
+
+
+def test_memory_api_scopes_and_delete(srv):
+    assert call(srv, "/api/memory", {"text": "x", "scope": "forever"})[0] == 400
+    code, r = call(srv, "/api/memory", {"text": "행렬식은 줄이지 말 것", "scope": "exam", "subjectId": "linalg", "examDate": "2026-12-24"})
+    assert code == 200 and call(srv, "/api/memory")[1]["memory"][0]["scope"] == "exam"
+    call(srv, "/api/memory/delete", {"id": r["item"]["id"]})
+    assert call(srv, "/api/memory")[1]["memory"] == []
+
+
+def test_proposal_has_readable_evidence_and_explanations(srv):
+    v = wait(srv, start(srv, "e1"), {"awaiting"})["proposal"]
+    assert v["observations"] and v["personalization"] and all(not x["label"].startswith(("material:", "wrong:", "log:")) for x in v["evidence_labels"])

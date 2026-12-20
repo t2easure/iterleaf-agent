@@ -29,10 +29,13 @@ export ITERLEAF_MODEL=groq:openai/gpt-oss-120b   # 키는 .env(gitignore) 또는
 `--mock`은 대본 모델로 배선만 확인하는 옵션이며 제출용 실행 기록에 쓰지 않는다.
 
 ## 앱 연동 (메인 사용 방식)
-- 화면은 원래 Iterleaf 앱(레포 루트, Next.js)이다. 이 폴더의 `iterleaf_agent.server`는 앱 옆에서 도는 판단 엔진 API(127.0.0.1:8765, 표준 라이브러리만)이고, 앱은 `/api/agent/*`로 요청을 넘긴다.
-- 앱이 이벤트(시험 7일 이내 시간 부족, 최근 3일 안에 올라온 자료)를 스스로 감지해 지금 상태 스냅샷(앱이 계산한 일정·남은 시간·부족 시간·공부 가능 시간·기록·오답 노트·자료)과 함께 보낸다. 일정 규칙을 Python에서 다시 구현하지 않는다.
-- 제안은 오늘 화면의 Agent 카드에 뜬다: 변경 내용 확인(기존 '바뀐 일정' 비교 창), 포기하는 시간, 근거 원문, 우선순위와 이유, 시험 전날 요약, 승인 / 수정 요청 / 나중에. 승인하면 앱의 'AI 일정'(`savedPlan.ai`)으로 반영되어 기존 되돌리기를 그대로 쓴다.
-- 처리한 이벤트 기록(중복 침묵)과 목표·습관은 `agent/data/live/`에 남는다(gitignore).
+- 화면은 원래 Iterleaf 앱(레포 루트, Next.js)이다. `iterleaf_agent.server`는 앱 옆에서 도는 판단 엔진 API(127.0.0.1, 표준 라이브러리만)이고 앱은 `/api/agent/*`로 넘긴다.
+- 사건 감지(`lib/agent.ts`의 `detectEvents`, 앱을 열어 둔 동안): 시험 전날 남은 오답, 시험 7일 이내 시간 부족(30분 단위 부족 구간이 키), 반복 오답(미해결 2개 이상), 예상보다 느린 공부(속도 보정 1.2배 이상), 최근 3일 새 자료. 같은 과목의 일은 묶어서 한 번에 판단한다.
+- 앱은 지금 상태 스냅샷(앱이 계산한 일정·남은 시간·부족 시간·공부 가능 시간·기록·오답·자료 목록)과 `learnerTraits`(기록에서 계산한 특성과 그 근거)를 보낸다. PDF 본문은 원래 앱의 추출 기능(`/api/agent-text`)으로 `data/files/<id>.txt`를 만들어 두고, Agent가 `read_material`로 관련 쪽만 읽는다.
+- Agent 도구: 읽기 `get_schedule`, `get_learner_profile`(직접 입력 / 관찰 특성 / 기억 / 지난 반응을 구분), `get_materials`, `read_material`, `get_wrong_answers`, `get_study_log` · 판단 `decide_no_action`, `submit_priorities`, `propose_review` · 반영 `apply_plan`(승인 게이트). 근거는 이번 실행에서 실제로 읽은 것만 인용할 수 있다. 적용·침묵 뒤 마무리 LLM 호출은 없다(`return_direct`).
+- 승인: 서버가 받은 뒤에만 앱에 반영. 일정은 '이번 시험 제외'(`Task.excluded`, 시험일이 바뀌면 무효) + 기존 'AI 일정'(`savedPlan.ai`), 복습은 오답을 오늘의 복습에 올린다. 되돌리기·다른 일정 변경·반영 실패는 각각 `reverted`/`superseded`/`apply_failed`로 기록되고 같은 일은 6시간 뒤 다시 확인한다.
+- 기억(`agent/data/live/memory.json`): 수정 요청을 보낼 때 사용자가 범위(이번 시험 / 이 과목 / 항상)를 골라 저장하며 Agent 시트에서 지울 수 있다. 처리한 사건·목표·기억은 gitignore 대상이다.
+- 시연 모드(`npm run demo`): 앱 데이터 `.demo/app`, Agent 상태 `agent/data/demo-live`, 포트 3100/8766. 실제 데이터와 섞이지 않는다.
 
 ## 모델 선택
 - 제출용 실행: `groq:openai/gpt-oss-120b`(무료 한도, `runs/` 기록). 다른 `provider:model` 문자열(openai, anthropic 등)도 그대로 쓸 수 있다.

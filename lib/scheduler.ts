@@ -33,7 +33,7 @@ export function planKey(i: Omit<ScheduleInput, "baseline" | "locked">) {
     i.today,
     // 보관하지 않은 과목은 예전 지문 그대로 (저장한 일정 유지). 시험 당일엔 그 과목을 오늘에 넣으므로 지문을 바꿔 새로 짠다
     i.subjects.map((s) => (s.archivedAt ? [s.id, s.examDate, 1] : s.examDate === i.today ? [s.id, s.examDate, s.examDone === i.today ? 3 : 2] : [s.id, s.examDate])),
-    i.tasks.map((t) => [t.id, t.subjectId, t.estHours, t.doneFraction, t.order, t.kind]),
+    i.tasks.map((t) => [t.id, t.subjectId, t.estHours, t.doneFraction, t.order, t.kind, ...(t.excluded ? [t.excluded.hours, t.excluded.examDate] : [])]),
     i.availability,
     (i.pins ?? []).map((p) => [p.taskId, p.date, p.hours]),
     i.logs.map((l) => [l.date, l.taskId, l.hoursSpent, l.fractionDelta]),
@@ -333,6 +333,11 @@ export function buildSchedule(input: ScheduleInput): Schedule {
     if (!s || !canStudy(s, today) || !rv || !(h > 0)) continue;
     remaining[rv.id] += h;
     extraNotes.push(tr("{sub} 오답·메모가 쌓여 '{title}'에 {h}시간을 더 넣었어요.", { sub: s.shortName, title: rv.title, h }));
+  }
+  // 이번 시험에서 빼기로 한 공부는 일정에서만 뺀다 (예상 시간·진도·준비도는 그대로)
+  for (const t of tasks) {
+    const ex = t.excluded, s = subjects.find((x) => x.id === t.subjectId);
+    if (ex && s && ex.examDate === s.examDate) remaining[t.id] = Math.max(0, remaining[t.id] - ex.hours);
   }
 
   // 시험이 지난 과목, 지난 학기로 보관한 과목은 더 배치하지 않는다.

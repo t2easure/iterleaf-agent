@@ -1,0 +1,29 @@
+{
+ "ts": "2026-12-20T23:27:33",
+ "event": {
+  "id": "shortage-linalg-2026-12-23-5",
+  "text": ""
+ },
+ "model": "mock",
+ "provider": "mock",
+ "purpose": "dev",
+ "outcome": "reverted",
+ "applied": false,
+ "final_response_ok": true,
+ "gate": {
+  "act": false,
+  "reason": "사용자가 앱에서 되돌림"
+ },
+ "tool_calls": [],
+ "reads": [],
+ "evidence": [],
+ "usage": {
+  "llm_calls": 0,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "total_tokens": 0
+ },
+ "released": [
+  "exam_shortage:linalg::2026-12-23:5"
+ ]
+}

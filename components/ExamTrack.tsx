@@ -70,6 +70,7 @@ export function ExamTrack({ schedule, today, go }: { schedule: Schedule; today: 
                   <span className="mt-0.5 block text-[12px] tabular-nums text-neutral-500">
                     {t("준비도 {n}%", { n: Math.round(r * 100) })} · {left > 0 ? t("{h} 남음", { h: fmtH(Math.round(left * 2) / 2) }) : t("모두 완료")}
                     {short && <span title={short.reason} className="font-semibold text-[#b3452f]"> · {t("{h} 부족", { h: fmtH(short.hours) })}</span>}
+                    {(() => { const ex = tasks.filter((x) => x.subjectId === s.id && x.excluded?.examDate === s.examDate).reduce((a, x) => a + x.excluded!.hours, 0); return ex > 0 ? <span title={t("Agent 제안으로 이번 시험에서 뺀 공부 (준비도에는 넣지 않아요)")}> · {t("이번 시험 제외 {h}", { h: fmtH(ex) })}</span> : null; })()}
                     {sec >= 60 && <span className={on ? "font-semibold text-accent" : ""}> · {t("오늘 {time}", { time: fmtClock(sec) })}</span>}
                   </span>
                 </button>

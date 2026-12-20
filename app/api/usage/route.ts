@@ -5,11 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import { parseUsage } from "@/lib/usage";
 import { getProvider, runAI } from "@/lib/server/ai";
+import { DATA_ROOT } from "@/lib/server/dataRoot";
 
 // Claude 플랜 사용량(현재 5시간 세션·이번 주). 로컬 전용.
 // `claude -p`를 아주 짧게 한 번 부르면 출력(stream-json)에 rate_limit_event가 함께 온다. 그 숫자만 읽어 data/usage.json에 둔다.
 // 인증 정보(키체인·토큰)는 읽지 않는다. 이 이벤트는 문서에 없는 출력이라, 없으면 '정보 없음'으로 둔다.
-const FILE = path.join(process.cwd(), "data", "usage.json"), CODEX_FILE = path.join(process.cwd(), "data", "usage-codex.json");
+const FILE = path.join(DATA_ROOT, "usage.json"), CODEX_FILE = path.join(DATA_ROOT, "usage-codex.json");
 const local = (req: Request) => ["localhost", "127.0.0.1"].includes(new URL(req.url).hostname) && !process.env.VERCEL;
 export async function GET(req: Request) {
   if (!local(req)) return Response.json({ error: "로컬 전용" }, { status: 403 });

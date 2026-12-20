@@ -1,6 +1,6 @@
 """Iterleaf 앱 옆에서 도는 Agent API(표준 라이브러리만). 127.0.0.1에만 열리며 한 번에 하나의 Agent 실행만 허용한다.
 앱은 이벤트와 함께 지금 상태(스냅샷)를 보내고, 제안을 받아 사용자가 승인하면 앱이 자기 일정에 반영한다."""
-import argparse, json, os, shutil, threading, uuid
+import argparse, json, os, shutil, threading, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from . import events as E, run as R, tools as T
@@ -8,7 +8,9 @@ from . import events as E, run as R, tools as T
 MAX_REVISIONS = 2
 WAIT_SECONDS = 1800  # 사용자가 답하지 않으면 '나중에'로 처리
 MAX_BODY = 2_000_000
-KINDS = {"exam_shortage", "material", "chatter"}
+KINDS = {"exam_shortage", "material", "chatter", "weak_concept", "exam_eve", "pace"}
+SCOPES = {"exam", "subject", "always"}  # 기억 범위: 이번 시험만 / 이 과목 / 항상
+LABEL = {"applied": "적용", "held": "나중에", "rejected": "수정 요청 후 종료", "reverted": "되돌림", "superseded": "다른 일정으로 바뀜", "silent_agent": "알리지 않음"}
 RUNS: dict[str, "Run"] = {}
 LOCK = threading.Lock()
 
@@ -34,7 +36,8 @@ class Run:
 def model_options() -> list[dict]:
     opts = [{"id": "mock", "label": "대본 모델 (배선 점검용, API 없음)"}]
     if os.environ.get("GROQ_API_KEY"):
-        opts.insert(0, {"id": "groq:openai/gpt-oss-120b", "label": "Groq gpt-oss-120b (제출용)"})
+        ok = os.environ.get("ITERLEAF_ALLOW_GROQ") == "1"
+        opts.insert(0 if ok else len(opts), {"id": "groq:openai/gpt-oss-120b", "label": "Groq gpt-oss-120b (제출용)" + ("" if ok else " · 호출 막힘")})
     if shutil.which("claude"):
         opts.append({"id": "claude-cli:haiku", "label": "Claude CLI haiku (개발용)"})
     return opts
@@ -64,21 +67,47 @@ def set_profile(body: dict) -> None:
     profile_path().write_text(json.dumps({"goal": goal.strip(), "habits": [h.strip() for h in habits if h.strip()]}, ensure_ascii=False))
 
 
+def memory() -> list[dict]:
+    p = T.data_dir() / "memory.json"
+    return json.loads(p.read_text()) if p.exists() else []
+
+
+def save_memory(items: list[dict]) -> None:
+    T.data_dir().mkdir(parents=True, exist_ok=True)
+    (T.data_dir() / "memory.json").write_text(json.dumps(items[-30:], ensure_ascii=False))
+
+
+def past_feedback() -> list[dict]:
+    """지난 Agent 제안과 사용자 반응(과목별): 다음 판단에 참고한다"""
+    out = []
+    for r in records():
+        if r["outcome"] in LABEL and r.get("subjectId"):
+            out.append({"subjectId": r["subjectId"], "date": r["ts"][:10], "situation": r.get("text") or r["event"], "response": LABEL[r["outcome"]],
+                        **({"user_request": r["revise"]} if r.get("revise") else {})})
+    return out[:12]
+
+
+def check_event(e) -> None:
+    if not isinstance(e, dict) or e.get("kind") not in KINDS or not isinstance(e.get("id"), str) or not isinstance(e.get("text"), str):
+        raise ValueError("이벤트 형식이 아니에요")
+
+
 def install(event: dict, snap: dict) -> None:
     """앱이 보낸 스냅샷을 이번 실행의 상태로 쓴다. 처리한 이벤트 기록(중복 침묵용)은 이전 상태에서 이어받는다."""
     if not isinstance(snap, dict) or not all(isinstance(snap.get(k), list) for k in ("subjects", "tasks", "plan")):
         raise ValueError("스냅샷 형식이 아니에요")
-    if not isinstance(event, dict) or event.get("kind") not in KINDS or not isinstance(event.get("id"), str) or not isinstance(event.get("text"), str):
-        raise ValueError("이벤트 형식이 아니에요")
+    check_event(event)
+    for r in event.get("related", []):
+        check_event(r)
     d = T.data_dir()
     d.mkdir(parents=True, exist_ok=True)
     old = T.load() if (d / "state.json").exists() else {}
     s = {"default_hours": 0, "available_hours": {}, "study_log": [], "wrong_answers": [], "materials": [], **snap,
-         "events": old.get("events", {}), "undo_stack": [], "profile": load_profile()}
+         "events": old.get("events", {}), "undo_stack": [], "profile": load_profile(), "memory": memory(), "past": past_feedback()}
     T.save(s)
     (d / "draft.json").unlink(missing_ok=True)
     evs = json.loads((d / "events.json").read_text()) if (d / "events.json").exists() else []
-    evs = [e for e in evs if e["id"] != event["id"]] + [{k: event[k] for k in ("id", "kind", "text", "subjectId", "material_id") if k in event}]
+    evs = [e for e in evs if e["id"] != event["id"]] + [{k: event[k] for k in ("id", "kind", "text", "subjectId", "material_id", "key", "related") if k in event}]
     (d / "events.json").write_text(json.dumps(evs[-200:], ensure_ascii=False))
 
 
@@ -104,7 +133,10 @@ def records() -> list[dict]:
     for f in [*d.glob("*.json"), *(d / "dev").glob("*.json")]:
         r = json.loads(f.read_text())
         out.append({"file": str(f.relative_to(d)), "ts": r["ts"], "event": r["event"]["id"], "text": r["event"].get("text"), "outcome": r["outcome"],
-                    "provider": r.get("provider", "groq"), "purpose": "dev" if f.parent.name == "dev" else r.get("purpose", "final"), "tokens": r["usage"]["total_tokens"],
+                    "subjectId": r["event"].get("subjectId"), "kind": r["event"].get("kind"), "summary": r.get("summary"),
+                    "revise": next((x[7:] for x in r.get("decisions", []) if x.startswith("revise:")), None),
+                    "provider": r.get("provider", "groq"), "purpose": "dev" if f.parent.name == "dev" else r.get("purpose", "v1"),  # purpose 없는 기록 = 옛 구조(v1)
+                    "tokens": r["usage"]["total_tokens"],
                     "gate": r["gate"]["reason"], "model": r["model"]})
     return sorted(out, key=lambda r: r["ts"], reverse=True)[:50]
 
@@ -133,13 +165,17 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if u.path == "/api/config":
                 run = active()
-                return self.send(200, {"models": model_options(), "profile": load_profile(), "active_run": run.id if run else None})
+                today = time.strftime("%Y-%m-%d")
+                quiet = sum(1 for r in records() if r["ts"].startswith(today) and r["outcome"] in ("silent", "silent_agent"))
+                return self.send(200, {"models": model_options(), "profile": load_profile(), "active_run": run.id if run else None, "silent_today": quiet})
             if u.path.startswith("/api/runs/"):
                 run = RUNS.get(u.path.rsplit("/", 1)[1])
                 return self.send(200, run.view()) if run else self.send(404, {"error": "없는 실행"})
             if u.path == "/api/evidence":
                 r = T.resolve_ref(T.load(), q.get("ref", [""])[0]) if (T.data_dir() / "state.json").exists() else None
                 return self.send(200, r) if r else self.send(404, {"error": "근거를 찾을 수 없음"})
+            if u.path == "/api/memory":
+                return self.send(200, {"memory": memory()})
             if u.path == "/api/records":
                 return self.send(200, {"records": records(), "groq_calls_24h": R.used_today(), "daily_cap": R.DAILY_CAP})
             if u.path == "/api/record":
@@ -189,6 +225,36 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(409, {"error": "Agent 실행이 끝난 뒤에 해 주세요"})
                     for f in ("state.json", "events.json", "draft.json"):
                         (T.data_dir() / f).unlink(missing_ok=True)
+                    return self.send(200, {"ok": True})
+                if parts == ["api", "forget"]:  # 앱에서 Agent 제안을 되돌렸다: 처리 기록을 풀고 되돌림을 기록한다
+                    eid = b.get("event_id")
+                    if not isinstance(eid, str) or not (T.data_dir() / "state.json").exists():
+                        return self.send(400, {"error": "event_id가 필요해요"})
+                    s = T.load()
+                    gone = {k: v for k, v in s["events"].items() if v["event"] == eid}
+                    s["events"] = {k: v for k, v in s["events"].items() if v["event"] != eid}
+                    T.save(s)
+                    model = b.get("model") if isinstance(b.get("model"), str) else ""
+                    provider = model.split(":")[0] if model else "none"
+                    purpose = "final" if provider in ("groq", "none") else "dev"  # 적용했던 실행과 같은 곳에 남긴다
+                    rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": {"id": eid, "text": b.get("text", ""), "subjectId": b.get("subjectId")}, "model": model, "provider": provider,
+                           "purpose": purpose, "outcome": b.get("reason") if b.get("reason") in ("reverted", "superseded", "apply_failed") else "reverted", "applied": False, "final_response_ok": True, "gate": {"act": False, "reason": {"superseded": "다른 일정으로 바뀜", "apply_failed": "앱 반영 실패"}.get(b.get("reason"), "사용자가 앱에서 되돌림")},
+                           "tool_calls": [], "reads": [], "evidence": [], "usage": {"llm_calls": 0, "input_tokens": 0, "output_tokens": 0, "total_tokens": 0}, "released": list(gone)}
+                    d = R.runs_dir() / ("dev" if purpose == "dev" else "")
+                    d.mkdir(parents=True, exist_ok=True)
+                    n = len(list(d.glob("*.json"))) + 1
+                    (d / f"{n:03d}-{eid}-{rec['outcome']}.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1))
+                    return self.send(200, {"ok": True, "released": len(gone)})
+                if parts == ["api", "memory"]:  # 사용자가 기억하라고 고른 요청만 저장한다(범위 포함)
+                    text, scope = (b.get("text") or "").strip(), b.get("scope")
+                    if not text or len(text) > 200 or scope not in SCOPES:
+                        return self.send(400, {"error": "기억할 내용(200자 이하)과 범위가 필요해요"})
+                    item = {"id": uuid.uuid4().hex[:8], "text": text, "scope": scope, "subjectId": b.get("subjectId"), "examDate": b.get("examDate"),
+                            "at": time.strftime("%Y-%m-%d"), "source": b.get("source", "수정 요청")}
+                    save_memory(memory() + [item])
+                    return self.send(200, {"ok": True, "item": item})
+                if parts == ["api", "memory", "delete"]:
+                    save_memory([m for m in memory() if m["id"] != b.get("id")])
                     return self.send(200, {"ok": True})
                 if parts == ["api", "profile"]:
                     set_profile(b)

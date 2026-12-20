@@ -1,5 +1,5 @@
 """로컬 이벤트 재생 + LLM을 부르기 전에 중복·잡담·해결 건을 거르는 사전 차단(침묵)."""
-import json
+import json, time
 from . import tools as T
 
 
@@ -8,12 +8,16 @@ def get(event_id: str) -> dict:
 
 
 def fingerprint(e: dict) -> str:
-    return f"{e['kind']}:{e.get('subjectId', '')}:{e.get('material_id', '')}"
+    # key: 앱이 붙이는 상황 구분값(예: 시험일·부족 구간). 부족이 다시 생기거나 커지면 새 사건이 된다
+    return f"{e['kind']}:{e.get('subjectId', '')}:{e.get('material_id', '')}:{e.get('key', '')}"
+
+
+HOLD_SECONDS = 6 * 3600  # '나중에'는 영구 침묵이 아니라 이만큼 지나면 다시 확인한다
 
 
 def gate(s: dict, e: dict) -> tuple[bool, str]:
     seen = s["events"].get(fingerprint(e))
-    if seen:
+    if seen and not (seen["status"] == "held" and time.time() - seen.get("at", 0) > HOLD_SECONDS):
         return False, f"중복: {seen['event']}에서 이미 {seen['status']} 처리됨"
     if e["kind"] == "chatter":
         return False, "학습 일정과 무관한 알림"
@@ -29,10 +33,10 @@ def gate(s: dict, e: dict) -> tuple[bool, str]:
 
 
 def mark(s: dict, e: dict, status: str) -> None:
-    s["events"][fingerprint(e)] = {"event": e["id"], "status": status}
+    s["events"][fingerprint(e)] = {"event": e["id"], "status": status, "at": time.time()}
 
 
 def prompt(s: dict, e: dict) -> str:
-    p = s["profile"]
-    return (f"[이벤트 {e['id']}] {e['text']} (subject_id: {e.get('subjectId', '-')})\n"
-            f"[사용자] 목표: {p['goal']} / 습관: {'; '.join(p['habits'])} / 하루 공부 상한: {p['max_daily_hours']}시간")
+    rel = "".join(f"\n- 함께 생긴 일: {r['text']}" for r in e.get("related", []))
+    return (f"[이벤트] {e['text']} (subject_id: {e.get('subjectId', '-')}){rel}\n"
+            f"오늘: {s['today']}. 사용자에 대해서는 get_learner_profile로 확인하세요.")

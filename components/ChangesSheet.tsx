@@ -51,6 +51,21 @@ export function ChangesSheet({ c, subjects, onUndo, onClose }: { c: Changes; sub
             })}
           </div>
         )}
+        {(() => {
+          // 이번 시험에서 빼기로 한 공부 (일정 변경과 따로 보여 준다: 공부를 한 것이 아니라 범위를 줄인 것)
+          const ex = c.tasksAfter.map((a) => {
+            const b = c.tasksBefore.find((x) => x.id === a.id);
+            const d = (a.excluded?.hours ?? 0) - (b?.excluded?.examDate === a.excluded?.examDate ? b?.excluded?.hours ?? 0 : 0);
+            return { a, d };
+          }).filter((x) => Math.abs(x.d) > 1e-6);
+          return ex.length ? (
+            <div className="rounded-xl bg-[#fdf3dc] px-3 py-2.5 text-[13px] text-[#7a5410]">
+              <p className="font-semibold">{t("이번 시험에서 빼는 공부")}</p>
+              <ul className="mt-1 space-y-0.5">{ex.map(({ a, d }) => <li key={a.id}>{a.title} {d > 0 ? "−" : "+"}{fmtH(Math.abs(d))}{a.excluded?.reason ? ` · ${a.excluded.reason}` : ""}</li>)}</ul>
+              <p className="mt-1 text-[12px] opacity-80">{t("공부를 끝낸 것이 아니라 범위를 줄인 것이라 준비도는 그대로예요.")}</p>
+            </div>
+          ) : null;
+        })()}
         <div className="flex items-center gap-2 pt-2">
           {onUndo && <button className={ui.ghost} onClick={() => { onUndo(); onClose(); }}>{t("되돌리기")}</button>}
           <button className={`${ui.primary} ml-auto`} onClick={onClose}>{t("확인")}</button>

@@ -5,10 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { pdfToTextFile } from "./pdftext";
 import { parseCodexUsage } from "../usage";
+import { DATA_ROOT } from "@/lib/server/dataRoot";
 
 // AI 엔진: 이 컴퓨터에 로그인된 Claude Code(Claude 플랜) 또는 Codex(ChatGPT 플랜). 유료 API 키는 쓰지 않는다.
 export type Provider = "claude" | "codex";
-const CFG = path.join(process.cwd(), "data", "ai.json");
+const CFG = path.join(DATA_ROOT, "ai.json");
 
 export type Effort = "low" | "medium" | "high" | "xhigh";
 export const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh"];

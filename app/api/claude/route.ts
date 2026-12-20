@@ -3,10 +3,11 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { DATA_ROOT } from "@/lib/server/dataRoot";
 
 // 이 Mac에 로그인된 Claude Code(구독 플랜)를 부른다. 로컬 실행 전용, 배포(Vercel)에서는 꺼진다.
 // materials를 주면 data/files의 자료를 임시 폴더에 복사해 읽을 수 있게 한다 (계획 조정이 필기본을 보고 판단하도록).
-const FILES = path.join(process.cwd(), "data", "files");
+const FILES = path.join(DATA_ROOT, "files");
 const safeName = (s: string) => s.replace(/[/\\\0]/g, "_").replace(/^\.+/, "").slice(0, 120) || "자료";
 
 export async function POST(req: Request) {

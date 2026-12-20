@@ -12,7 +12,8 @@
     "app:stop": "launchctl bootout gui/$(id -u)/local.study-planner",
     "app:start": "launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.study-planner.plist",
     "agent": "cd agent && .venv/bin/python -m iterleaf_agent.server",
-    "agent:setup": "cd agent && uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt"
+    "agent:setup": "cd agent && uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt",
+    "demo": "node scripts/demo.mjs"
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",

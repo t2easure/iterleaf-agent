@@ -83,6 +83,8 @@ def make_model(spec: str):
         from .claude_cli import ClaudeCLIChat
         return ClaudeCLIChat(model=spec[11:])
     if spec.startswith("groq:"):  # 한도 오류는 반복하지 않는다(재시도 2회)
+        if os.environ.get("ITERLEAF_ALLOW_GROQ") != "1":  # 개발 중 무료 한도 보호: 명시적으로 허용할 때만
+            raise RuntimeError("Groq 호출이 막혀 있어요(ITERLEAF_ALLOW_GROQ=1일 때만 호출)")
         from langchain_groq import ChatGroq
         return ChatGroq(model=spec[5:], temperature=0, max_retries=2, reasoning_effort=os.environ.get("ITERLEAF_REASONING", "low"))
     return spec
@@ -155,9 +157,12 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
                 diff = T.diff_plans(T.load()["plan"], draft["plan"])
                 rec.update(evidence=draft["evidence"], diff=diff, cuts=draft["cuts"], priorities=draft.get("priorities"),
                            summary=args["summary"], brief=args["exam_brief_md"])
-                prop = {"summary": args["summary"], "brief": args["exam_brief_md"], "evidence": draft["evidence"], "diff": diff,
+                st = T.load()
+                prop = {"kind": draft.get("kind", "plan"), "summary": args["summary"], "brief": args["exam_brief_md"], "evidence": draft["evidence"], "diff": diff,
+                        "evidence_labels": [{"ref": r, "label": T.ref_label(st, r)} for r in draft["evidence"]],
+                        "observations": draft.get("observations", []), "personalization": draft.get("personalization", ""), "review": draft.get("review", []),
                         "cuts": draft["cuts"], "priorities": draft.get("priorities"), "subject_id": draft.get("subject_id"),
-                        "plan_before": T.load()["plan"], "plan_after": draft["plan"]}
+                        "plan_before": st["plan"], "plan_after": draft["plan"]}
                 d = todo.pop(0) if todo else (decider(prop) if decider else ask(args, draft, diff) if interactive else "hold")
                 rec["decisions"].append(d)
                 result = agent.invoke(Command(resume={"decisions": [parse(d)]}), cfg)
@@ -184,8 +189,9 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
         fill(rec, msgs)
         if rec["outcome"] != "error":
             s = T.load()
-            E.mark(s, ev, rec["outcome"])
-            if rec["applied"]:
+            for e in [ev, *ev.get("related", [])]:  # 함께 판단한 사건도 같은 결과로 표시한다
+                E.mark(s, e, rec["outcome"])
+            if rec["applied"] and s["undo_stack"]:  # 복습 제안은 일정을 바꾸지 않아 되돌릴 일정이 없다
                 s["undo_stack"][-1]["event"] = event_id
             T.save(s)
     d = runs_dir() / ("dev" if rec["purpose"] == "dev" else "")  # claude-cli·mock 기록은 runs/dev/ 에 따로 둔다

@@ -4,8 +4,16 @@
 <p align="center"><a href="README.md">English</a> · <b>한국어</b></p>
 
 > **Iterleaf Agent (LangChain Deep Agents 해커톤 제출본)**
-> 원래 Iterleaf 앱에 "묻지 않아도 먼저 확인하는" Agent를 붙였습니다. 시험이 가까운데 시간이 모자라거나 새 자료가 올라오면, Agent가 공지·오답 노트·공부 기록을 읽고 무엇을 포기할지 판단해 오늘 화면에 제안합니다. 승인하기 전에는 일정이 바뀌지 않고, 알릴 필요가 없으면 조용히 있습니다.
-> 실행: `npm ci` → `npm run agent:setup` → (Groq 키를 `agent/.env`에 `GROQ_API_KEY=...`) → 터미널 두 개에서 `npm run agent`, `npm run dev` → http://127.0.0.1:3000 → 오늘 화면의 **Agent** → **데모 데이터 불러오기**. 자세한 구조는 [agent/README.md](agent/README.md).
+> 원래 Iterleaf 앱에 "묻지 않아도 먼저 확인하는" 개인 학습 Agent를 붙였습니다. 앱을 열어 둔 동안 시험 임박·시간 부족, 반복 오답, 시험 전날 남은 오답, 예상보다 느린 공부, 새 자료를 스스로 감지하고, Agent가 시험 공지·강의자료 본문·오답 노트·공부 기록과 **기록에서 파악한 나의 학습 특성·기억한 요청**을 읽어 알릴지부터 판단합니다. 알린다면 일정 조정(무엇을 이번 시험에서 뺄지) 또는 오답 복습을 제안하고, 승인해야만 앱에 반영됩니다. 뺀 공부는 "이번 시험 제외"로 따로 남아 준비도를 부풀리지 않고, 되돌리면 Agent 기록도 맞춰집니다. 앱을 닫은 동안의 백그라운드 확인은 하지 않습니다.
+>
+> **실행** (macOS 기준. 필요: Node 20 이상, Python 3.12, [uv](https://docs.astral.sh/uv/))
+> 1. `npm ci` 다음 `npm run agent:setup`
+> 2. (선택) Groq 키: `read -s "k?GROQ_API_KEY: " && echo "GROQ_API_KEY=$k" > agent/.env && unset k`. 실제 호출은 `ITERLEAF_ALLOW_GROQ=1`을 함께 줄 때만 됩니다(개발 중 무료 한도 보호).
+> 3. **시연**: `npm run demo` 다음 http://127.0.0.1:3100 . 실제 공부 데이터와 완전히 분리된 앱·Agent가 뜹니다. 첫 화면 **먼저 둘러보기** → 오늘 화면 **Agent** → **개발자·시연 모드** → **데모 데이터 불러오기**.
+> 4. 실제 사용: 터미널 1 `npm run agent`, 터미널 2 `npm run dev` 다음 http://127.0.0.1:3000 (실제 데이터가 있으면 데모 데이터는 불러오지 않습니다).
+>
+> **외부 모델로 가는 정보**: Agent가 도구로 읽은 것만 갑니다. 일정·남은 시간, 과목별 공부 기록·오답, 목표·습관·관찰 특성·기억한 요청, 자료 목록과 Agent가 고른 1~2쪽 본문. 키와 공부 데이터 폴더(`data/`, `.demo/`, `agent/data/live`)는 git에 올라가지 않습니다.
+> **대본 모델**은 배선 점검용이며 판단 결과가 아닙니다. 평가 시나리오와 성공 기준: [agent/EVAL.md](agent/EVAL.md). 구조: [agent/README.md](agent/README.md).
 
 <br>
 
