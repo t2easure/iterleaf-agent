@@ -78,3 +78,11 @@ def script_for(event: dict) -> list:
                                                        observations=obs, personalization="대본 모델: 수정 요청을 반영", why_now=why, priorities=pr2)])
     return [reads, AIMessage(content="", tool_calls=[act]), apply(11, summary), after_reject,
             apply(21, "대본 모델 수정안: 요청한 항목을 지키고 다시 맞췄습니다."), AIMessage(content="처리를 마쳤습니다.")]
+
+
+def replay_script(record_path: str) -> list:
+    """실행 기록(trace)에 저장된 LLM 응답을 순서대로 돌려준다. 새 LLM 호출 없이 같은 실행을 화면에서 다시 보여 줄 때만 쓴다(시연 녹화용)."""
+    import json
+    trace = json.load(open(record_path, encoding="utf-8"))["trace"]
+    return [AIMessage(content=m.get("content") or "", tool_calls=[{"name": c["name"], "args": c["args"], "id": c["id"], "type": "tool_call"} for c in (m.get("tool_calls") or [])])
+            for m in trace if m["role"] == "ai"]

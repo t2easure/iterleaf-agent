@@ -39,7 +39,12 @@ def model_options() -> list[dict]:
     key, ok = bool(os.environ.get("GROQ_API_KEY")), os.environ.get("ITERLEAF_ALLOW_GROQ") == "1"
     # 키·허용이 없어도 목록에 보여 켜는 방법을 알린다(막힘 표시가 있으면 화면에서 고를 수 없다)
     why = "" if key and ok else " · 호출 막힘(agent/.env에 GROQ_API_KEY 필요)" if not key else " · 호출 막힘(ITERLEAF_ALLOW_GROQ=1로 실행)"
-    opts.insert(0 if key and ok else len(opts), {"id": "groq:openai/gpt-oss-120b", "label": "Groq gpt-oss-120b (제출용)" + why})
+    opts.insert(0 if key and ok else len(opts), {"id": "groq:openai/gpt-oss-120b", "label": "Groq gpt-oss-120b (무료 등급)" + why})
+    # 모델 교체형: 정식 API 키가 있으면 그 모델을, ITERLEAF_EXTRA_MODEL="provider:model"이면 그 모델을 목록 맨 앞에 둔다
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        opts.insert(0, {"id": "anthropic:claude-haiku-5-5", "label": "Claude Haiku API (ANTHROPIC_API_KEY)"})
+    if os.environ.get("ITERLEAF_EXTRA_MODEL"):
+        opts.insert(0, {"id": os.environ["ITERLEAF_EXTRA_MODEL"], "label": os.environ["ITERLEAF_EXTRA_MODEL"]})
     if shutil.which("claude") and os.environ.get("ITERLEAF_ALLOW_CLAUDE_CLI") == "1":  # 개인 개발용: 명시적으로 켤 때만
         opts.append({"id": "claude-cli:haiku", "label": "Claude CLI haiku (개발용)"})
     return opts

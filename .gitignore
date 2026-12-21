@@ -82,3 +82,7 @@ agent/eval/work/
 agent/runs/*
 !agent/runs/README.md
 !agent/runs/submission/
+
+# 설명서 PDF 빌드 중간 파일(로컬 절대 경로 포함)
+docs/submission/build/description.html
+!docs/submission/설명서.pdf

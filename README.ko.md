@@ -5,82 +5,91 @@
 
 ## Iterleaf Agent — LangChain Deep Agents 해커톤 제출본
 
-**공부 계획을 짜 주는 AI가 아니라, 내 공부 상황을 이해하고 필요한 순간에 먼저 도와주는 Agent.**
+**공부 계획을 자동으로 짜는 데 그치지 않고, 내 학습 상황을 살펴 필요한 순간에 먼저 도와주는 Agent.**
 
-시험 3일 전, 남은 공부가 공부할 수 있는 시간보다 2시간 30분 많다. Iterleaf Agent는 학생이 묻기 전에 이것을 알아채고, 교수님 공지·오답·공부 기록·학생의 요청을 읽은 뒤 "무엇을 먼저 하고 무엇을 이번 시험에서 생략할지"를 근거와 함께 제안한다. 학생이 승인해야만 일정이 바뀌고, 도움이 안 되는 알림에는 말을 걸지 않는다.
+시험까지 3일. 계획한 공부를 모두 마치려면 두 시간 반이 더 필요하다. Iterleaf Agent는 학생이 요청하기 전에 시간 부족을 감지하고, 교수님 공지와 오답, 공부 기록, 학생의 요청을 확인한다. 이를 바탕으로 무엇을 우선하고 무엇을 생략할지 근거와 함께 제안한다. 일정은 학생이 승인한 뒤에만 바뀌며, 도움이 되지 않는 상황은 알리지 않는다.
 
-<p align="center"><img src="docs/submission/img/real-proposal.png" width="880" alt="Agent가 먼저 확인한 제안 카드"></p>
-<p align="center"><sub>실제 LLM(Groq) 실행 화면. 최신 화면으로 교체 예정</sub></p>
+<p align="center"><img src="docs/submission/img/w2/03-제안.png" width="880" alt="Agent가 먼저 확인한 제안 카드"></p>
+<p align="center"><sub>최신 코드의 실제 LLM 실행 화면(W2, Claude Haiku). 승인 전에는 일정이 바뀌지 않는다.</sub></p>
 
 | | 하는 일 |
 |---|---|
-| 먼저 알아챔 | 앱을 열어 둔 동안 시험 임박·시간 부족, 반복 오답, 시험 전날 남은 오답, 예상보다 느린 공부, 새 자료를 감지 |
-| 근거를 읽음 | 공지·강의자료 본문(관련 쪽만), 오답, 공부 기록, 목표, 기록에서 계산한 학습 특성, 기억한 요청 |
-| 말할지 판단 | 이번 사건과의 관련성·새 정보·시급성·유용성을 따져 침묵하거나 제안 |
-| 맞춤 제안 | 무엇을 이번 시험에서 생략할지, 오늘 복습할 오답, 학생 특성에 맞는 공부 방법 |
-| 학생이 통제 | 승인해야만 반영, 수정 요청(기억 범위 선택)·나중에·되돌리기, 모든 판단 기록 |
+| 선제적 감지 | 앱이 실행 중일 때 시험 임박·시간 부족, 미해결 오답 누적, 시험 전날 남은 오답, 예상보다 느린 공부, 새 자료를 감지 |
+| 근거 확인 | 공지·강의자료의 관련 페이지, 오답, 공부 기록, 목표, 학습 특성, 저장된 요청을 조회 |
+| 개입 여부 판단 | 새 상황과의 관련성, 새 정보, 시급성, 유용성을 따져 제안할지 결정 |
+| 개인화된 제안 | 시험에서 생략할 공부, 오늘 복습할 오답, 학생 특성에 맞는 공부 방법을 제안 |
+| 사용자 통제 | 승인 후 반영, 수정 요청과 기억 범위 선택, 보류, 되돌리기, 판단 기록 |
 
 ```mermaid
 flowchart LR
   A[Iterleaf 앱<br/>사건 감지] --> G{규칙 관문<br/>중복·무관·해결}
-  G -- 거름 --> S[침묵 · 기록만]
-  G -- 판단 필요 --> D[Deep Agent<br/>create_deep_agent]
-  D --> R[읽기 도구 6개]
-  D --> J[판단: 침묵 / 우선순위 / 오답 복습]
-  J --> C[코드가 일정 계산<br/>하루 상한·보호 항목]
-  C --> P[apply_plan<br/>interrupt_on 승인]
-  P -- 승인 --> X[앱 반영 · 기록]
-  P -- 수정 요청 --> M[기억 → 다시 판단]
+  G -- 걸러진 사건, LLM 호출 없음 --> E[기록하고 종료<br/>카드 없음, 이유만 남김]
+  G -- 판단 필요 --> D[Deep Agent<br/>create_deep_agent<br/>읽기 도구 6개]
+  D --> N[decide_no_action<br/>침묵] --> E
+  D --> P[submit_priorities<br/>항목별 우선순위] --> C[코드 일정 계산<br/>allocate, 보호 항목 유지] --> K[apply_plan<br/>interrupt_on 승인]
+  D --> R[propose_review<br/>오늘 복습할 오답] --> K
+  K -- 승인 --> X[앱 반영 · 기록<br/>일정 변경 또는 오늘의 복습, 되돌리기 가능]
+  K -- 수정 요청 --> M[수정 요청<br/>기억 저장 후 다시 판단] --> D
 ```
 
-LLM은 무엇이 중요한지 판단하고, 날짜별 시간 배분·하루 상한·고정 일정·보호 항목은 코드가 지킨다. 자세한 설명: [제출 설명서](docs/submission/설명서.md) · 구조: [agent/README.md](agent/README.md)
+개발자가 직접 만든 Iterleaf로 기말고사 5과목을 준비하면서도 계획이 틀어진 사실을 늦게 알아차리고, 무엇을 우선할지 혼자 결정해야 했던 문제에서 출발했다([개발 배경](docs/submission/개발배경.md)). 설명서와 영상에는 시연용 가상 학생 "지민"(목표 선형대수 B+, 계산 실수가 잦음, 시험 직전 복습 선호)의 데이터를 사용한다. Agent는 직접 입력한 정보, 기록에서 파악한 특성(실제 공부 속도, 미해결 오답, 계획 실천율), 저장된 요청을 구분해 판단에 활용한다.
 
-### 설치 (macOS 기준. 필요: Node 20 이상, Python 3.12, [uv](https://docs.astral.sh/uv/))
+LLM은 학습 우선순위를 판단하고, 코드는 날짜별 시간 배분과 하루 상한·고정 일정·보호 항목을 처리한다. 자세한 설명: [제출 설명서(PDF)](docs/submission/설명서.pdf) · 구조: [agent/README.md](agent/README.md)
+
+### 제출본 설치
+macOS 기준 필요 환경: Node 20 이상, Python 3.12, [uv](https://docs.astral.sh/uv/), Chrome(녹화 스크립트 실행 시에만 필요).
 ```bash
 npm ci
-npm run agent:setup        # agent/.venv에 고정 버전 설치(agent/requirements.txt)
+npm run agent:setup
 ```
 
 ### 시연 (키 없이 가능)
+`npm run agent:setup`으로 검증한 버전의 의존성(`agent/requirements.txt`)을 `agent/.venv`에 설치한다. 아래 명령은 Production Build로 실행하며, 개발 서버는 `npm run demo`로 실행할 수 있다.
 ```bash
-npm run demo               # 개발 서버. Production Build로 보려면: npm run demo -- --prod
+npm run demo -- --prod
 ```
-http://127.0.0.1:3100 → 첫 화면 **먼저 둘러보기** → 오늘 화면 **Agent** → **개발자·시연 모드** → **데모 데이터 불러오기**. 실제 공부 데이터와 분리된 앱(`.demo/`)과 Agent(`agent/data/demo-live`)가 뜬다. 키가 없으면 판단 모델은 **대본 모델**(배선 점검용, 판단 결과 아님)로 동작해 화면 흐름(감지 → 제안 → 근거 → 승인 → 반영 → 되돌리기)을 볼 수 있다.
+http://127.0.0.1:3100 → 첫 화면 **먼저 둘러보기** → 오늘 화면 **Agent** → **개발자·시연 모드** → **데모 데이터 불러오기** 순으로 선택한다. 실제 공부 데이터와 분리된 앱(`.demo/`)과 Agent(`agent/data/demo-live`)가 실행된다. API 키가 없으면 **대본 모델**(기능 연결 확인용이며 실제 판단 결과가 아님)로 감지 → 제안 → 근거 → 승인 → 반영 → 되돌리기 흐름을 확인할 수 있다.
 
-### 실제 LLM으로 실행 (Groq 무료 등급)
+### 실제 LLM으로 실행 (모델 교체형)
+판단 모델을 변경해도 하네스, 도구, 승인 절차와 기록 구조는 유지된다. 사용할 모델의 키를 `agent/.env`에 설정한 뒤 Agent 설정 화면에서 선택한다.
 ```bash
-read -s "k?GROQ_API_KEY: " && echo "GROQ_API_KEY=$k" > agent/.env && unset k
-ITERLEAF_ALLOW_GROQ=1 npm run demo
+read -s "k?ANTHROPIC_API_KEY: " && echo "ANTHROPIC_API_KEY=$k" >> agent/.env && unset k
+read -s "k?GROQ_API_KEY: " && echo "GROQ_API_KEY=$k" >> agent/.env && unset k
+ITERLEAF_ALLOW_GROQ=1 npm run demo -- --prod
 ```
-Agent 시트에서 판단 모델을 **Groq gpt-oss-120b**로 고른다. 키가 없거나 `ITERLEAF_ALLOW_GROQ=1`이 없으면 목록에 "호출 막힘"과 이유가 표시된다. 무료 한도(일일 토큰 20만, 분당 8,000)를 넘을 요청은 보내지 않고, 한도 오류가 나면 재시도 없이 멈추고 화면에 알린다. 실행 1건에 약 5회 호출·1.3만 토큰, 제안까지 약 4분.
+첫 줄은 Claude Haiku API, 둘째 줄은 Groq gpt-oss-120b(무료 등급)의 키를 설정한다. 사용할 모델의 키만 입력하면 된다. 실제 호출로 검증한 모델은 Groq gpt-oss-120b와 Claude Haiku(개발용 CLI)이며, Anthropic API 및 추가 모델은 LangChain 연결 방식을 사용하지만 실제 호출은 검증하지 않았다. 다른 LangChain 모델은 `ITERLEAF_EXTRA_MODEL=provider:model`로 추가할 수 있다. Groq의 키나 `ITERLEAF_ALLOW_GROQ=1` 설정이 없으면 모델 목록에 "호출 막힘"과 사유가 표시된다. 무료 한도(일일 토큰 20만, 분당 8,000)를 초과할 요청은 보내지 않으며, 한도 오류 시 재시도 없이 중단하고 화면에 알린다. Groq 실행 1건에 약 5회 호출·1.3만 토큰을 사용했으며, 제안까지 약 4분이 걸렸다.
 
 ### 평가 결과 요약
-판정 기준은 실행 전에 고정했다([agent/EVAL.md](agent/EVAL.md)). 각 시나리오 1회 실행이라 안정성까지 입증한 것은 아니다. 모델과 코드가 단계마다 함께 바뀌어 모델 간 우열은 비교하지 않는다. 실행별 근거: [agent/eval/RESULTS.md](agent/eval/RESULTS.md).
+판정 기준은 실행 전에 정했다([agent/EVAL.md](agent/EVAL.md)). 시나리오별 1회 실행 결과이므로 판단의 안정성은 입증하지 않았다. 모델과 코드가 단계마다 함께 변경되어 모델 간 성능은 비교하지 않는다. 상세 기록: [agent/eval/RESULTS.md](agent/eval/RESULTS.md).
 
-| 확인 항목 | Groq v1 | Claude Haiku v2 (개발 검증) | Claude Haiku v3 (개발 검증) |
+| 확인 항목 | Groq v1 | Claude Haiku v2 | Claude Haiku v3 / W2 |
 |---|---|---|---|
-| 실제 웹 전체 흐름(감지→승인→반영→되돌리기) | 성공 | - | - |
+| 실제 웹 전체 흐름(감지→승인→반영→되돌리기) | 성공(W1) | - | 성공(W2, 최신 코드, 수정 요청 포함) |
 | 관련 없는 자료에 침묵 / 관련 자료에 개입 | 판정 불가 | 실패 | 성공 |
 | 수정 요청 → 승인 → 적용 | 미완료 | 성공 | 성공 |
 | 기억을 다음 판단에 활용 | 실패 | 성공 | 성공 |
 | 개인화(같은 일정에서도 공부 방법이 특성에 맞게 다름) | 실패 | 부분 | 성공 |
 | 선호 충돌 설명 | - | 실패 | 부분(1/2) |
 
-Groq 최종 평가(최신 코드)는 진행 후 이 표에 추가한다. Claude Haiku는 개발 중 본인 구독으로 로컬에서만 쓴 검증용이며 제출 앱은 Claude에 의존하지 않는다.
+Claude Haiku는 개발자 본인의 Claude Code 구독으로 로컬에서만 실행했다(개발용 어댑터 `claude-cli`, `ITERLEAF_ALLOW_CLAUDE_CLI=1`일 때만 표시). 제출 앱은 특정 모델에 의존하지 않도록 설계했다.
 
 ### 기존 앱과 이번에 만든 것
-- 기존 Iterleaf(커밋 2c14ada): 과목·시험일·공부 가능 시간, 진도·기록, 오답 노트와 간격 복습, 자료함, 일정 자동 배치, AI 일정 다시 짜기, 비교 창, 되돌리기.
-- 해커톤에서 만든 것: Agent 엔진 `agent/`(Deep Agents, 읽기 도구 6·판단 도구 3·승인 게이트·기록·기억), 앱 연결(`lib/agent.ts` 사건 감지·학습 특성, `components/AgentCard.tsx` Agent 카드·시트), 스케줄러의 '이번 시험 생략', 평가 실행기 `agent/eval/`.
+- 기존 Iterleaf(커밋 2c14ada): 과목·시험일·공부 가능 시간 관리, 진도·기록, 오답 노트와 간격 복습, 자료함, 일정 자동 배치, AI 일정 재구성, 변경 내용 비교, 되돌리기.
+- 해커톤에서 새로 만든 기능: Agent 엔진 `agent/`(Deep Agents, 읽기 도구 6개·판단 도구 3개·사용자 승인·기록·기억), 앱 연동(`lib/agent.ts` 상황 감지·학습 특성, `components/AgentCard.tsx` Agent 카드·설정 화면), 스케줄러의 '이번 시험 생략' 기능, 평가 실행기 `agent/eval/`.
 
 ### 한계
-앱을 열어 둔 동안만 감지한다. 스캔 PDF는 제목만 근거로 쓴다. 학습 특성 계산이 단순하다. 코드는 높게 본 공부가 줄어드는 충돌만 감지하고, 그 밖의 선호 충돌 설명은 모델에 달려 있다.
+앱이 실행 중일 때만 학습 상황을 감지한다. 본문을 추출할 수 없는 스캔 PDF는 제목만 근거로 사용한다. 학습 특성 산출 방식은 단순하다. 코드는 중요도가 높은 항목의 감축만 감지하며, 그 밖의 선호 충돌에 대한 설명은 모델에 의존한다.
 
 ### 데이터
-외부 모델로는 Agent가 도구로 읽은 것만 간다(일정·남은 시간, 과목별 공부 기록·오답, 목표·습관·관찰 특성·기억, 자료 목록과 Agent가 고른 1~2쪽 본문). 키와 공부 데이터 폴더(`data/`, `.demo/`, `agent/data/live`)는 git에 올라가지 않는다. 실행 기록 예시는 가상 데이터만 쓴 `agent/runs/submission/`에 있다.
+외부 모델에는 시스템 지침, 도구 정의, 사건 문구와 날짜, 수정 요청, 도구 조회 결과(일정, 목표·습관·학습 특성·기억·이전 반응, 자료 목록과 160자 미리보기, 선택한 페이지의 본문, 오답, 최근 공부 기록)가 전달된다. API 키와 실제 공부 데이터 폴더(`data/`, `.demo/`, `agent/data/live`)는 git에 올리지 않는다. 실행 기록 예시는 가상 데이터만 사용한 `agent/runs/submission/`에 있다.
 
 ---
 
-아래는 원래 Iterleaf 앱 소개다.
+---
+
+## 기존 Iterleaf 프로젝트 소개 (해커톤 이전 원본)
+
+> 아래는 해커톤 이전부터 있던 Iterleaf 앱 소개다. 여기의 **시작하기 설치 명령과 체험판(GitHub Pages)은 원본 저장소 [t2easure/Iterleaf](https://github.com/t2easure/Iterleaf)의 앱이며 Agent가 들어 있지 않다.** 해커톤 제출본은 위의 [설치](#제출본-설치)와 시연 방법으로 이 저장소에서 실행한다.
 
 <br>
 
@@ -202,6 +211,8 @@ Iterleaf는 이러한 불편함에서 시작되었습니다.
 - **자동 업데이트·바탕화면 앱:** 새 버전은 저절로 반영되고, 바탕화면 아이콘으로 켭니다.
 
 ## 시작하기 (Mac)
+
+> **해커톤 제출본이 아니다.** 아래 명령은 원본 Iterleaf 앱(Agent 없음)을 설치한다. 제출본 실행은 이 문서 맨 위의 설치·시연 방법을 따른다.
 
 > 설치 전에 [체험판](https://t2easure.github.io/Iterleaf/?lang=ko)에서 화면과 일정 기능을 먼저 써 볼 수 있습니다. 체험판은 AI 기능(정리본, 질문하기, AI 계획 조정)이 없고, 입력한 내용은 그 브라우저에만 저장됩니다.
 

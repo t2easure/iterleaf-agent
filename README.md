@@ -7,6 +7,8 @@
 >
 > *Not a planner that writes your schedule, but an agent that understands where your studying stands and steps in first, only when it helps.* It notices exam-time shortages, new materials and repeated mistakes on its own, reads the notice, wrong answers, study log and your requests (Deep Agents read tools), decides whether to speak at all, and proposes what to drop for this exam or what to review. Nothing changes until you approve (`interrupt_on`), and every decision is logged.
 >
+> The install command and online demo further below are the **original Iterleaf app without the agent**.
+>
 > Quick start (no API key needed): `npm ci && npm run agent:setup && npm run demo` → http://127.0.0.1:3100 → **Agent** → **개발자·시연 모드** → **데모 데이터 불러오기**. Real LLM: put `GROQ_API_KEY` in `agent/.env` and run `ITERLEAF_ALLOW_GROQ=1 npm run demo`.
 
 <br>
@@ -129,6 +131,8 @@ Add lecture materials and lecture transcripts (several, each titled by class), w
 - **Auto-update and desktop app:** new versions apply on their own; launch from the desktop icon.
 
 ## Getting started (Mac)
+
+> **Not the hackathon submission.** The commands below install the original Iterleaf app from [t2easure/Iterleaf](https://github.com/t2easure/Iterleaf) (no agent), and the online demo is that original app too. To run the submission, use the quick start at the top of this page or [README.ko.md](README.ko.md).
 
 > Before installing, you can try the screens and scheduling in the [online demo](https://t2easure.github.io/Iterleaf/?lang=en). The demo has no AI features (notes, asking, AI plan changes), and what you enter is saved only in that browser.
 

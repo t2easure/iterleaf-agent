@@ -345,3 +345,13 @@ def test_cutting_valued_task_is_reported_as_tradeoff():
     out = json.loads(T.submit_priorities.invoke({"subject_id": "linalg", "priorities": pr, "rationale": "r", "evidence": ["schedule"], "observations": ["x"], "personalization": "y", "why_now": WHY}))
     assert out["ok"] and out["cutMinutes"] and out["cutDespiteValue"] and "note" in out
     assert json.loads((T.data_dir() / "draft.json").read_text())["tradeoffs"]
+
+
+def test_replay_model_returns_recorded_messages(tmp_path):
+    import json
+    from iterleaf_agent.mock import replay_script
+    rec = {"trace": [{"role": "human", "content": "e"}, {"role": "ai", "content": "", "tool_calls": [{"name": "get_schedule", "args": {}, "id": "c1"}]},
+                     {"role": "tool", "content": "{}"}, {"role": "ai", "content": "끝", "tool_calls": None}]}
+    f = tmp_path / "r.json"; f.write_text(json.dumps(rec))
+    out = replay_script(str(f))
+    assert [m.tool_calls[0]["name"] if m.tool_calls else m.content for m in out] == ["get_schedule", "끝"]

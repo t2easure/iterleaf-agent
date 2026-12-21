@@ -133,6 +133,9 @@ def make_model(spec: str):
     if spec.startswith("ollama:"):
         from langchain_ollama import ChatOllama
         return ChatOllama(model=spec[7:], num_ctx=int(os.environ.get("ITERLEAF_NUM_CTX", 16384)), temperature=0)
+    if spec.startswith("replay:"):  # 시연 녹화용: 기록된 LLM 응답을 재생(새 호출 없음)
+        from .mock import ScriptedModel, replay_script
+        return ScriptedModel(script=replay_script(spec[7:]))
     if spec.startswith("claude-cli:"):  # 개발·점검용: Claude Code 구독으로 호출(API 요금 없음)
         from .claude_cli import ClaudeCLIChat
         return ClaudeCLIChat(model=spec[11:])
@@ -191,7 +194,7 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
             act, reason = True, f"함께 생긴 새 일: {fresh['text']}"
     provider = model_name.split(":")[0] if model_name else "none"
     rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": ev, "model": model_name, "provider": provider,
-           "purpose": "final" if provider in ("groq", "none") else "dev",  # 제출용 기록은 Groq 실행(과 LLM을 부르지 않은 침묵)뿐
+           "purpose": "dev" if provider in ("claude-cli", "mock", "replay") else "final",  # 개발용: 구독 CLI·대본 모델. 정식 API·로컬 모델·LLM 없는 침묵은 제출용
            "profile": s["profile"],
            "gate": {"act": act, "reason": reason}, "tool_calls": [], "decisions": [], "evidence": [], "diff": [],
            "applied": False, "final_response_ok": True, "reads": [],
@@ -203,7 +206,7 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
         rec["system_prompt_sha"] = hashlib.sha1(SYSTEM.encode()).hexdigest()[:8]
         T.clear_reads()
         agent = build_agent(model)
-        cap = CallCap(event_id, count_daily=model_name.startswith("groq:"), max_input=MAX_INPUT_BY_PROVIDER.get(model_name.split(":")[0]))
+        cap = CallCap(event_id, count_daily=model_name.startswith("groq:"), max_input=MAX_INPUT_BY_PROVIDER.get(model_name.split(":")[0], 12000))  # Groq 외 제공자는 분당 8,000 제한이 없다
         cfg = {"configurable": {"thread_id": f"{event_id}-{time.time()}"}, "callbacks": [cap] + ([Progress(on_step)] if on_step else []), "recursion_limit": 60}
         msgs: list = []
         try:
