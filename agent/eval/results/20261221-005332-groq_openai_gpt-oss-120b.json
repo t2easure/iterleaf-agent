@@ -1,0 +1,80 @@
+{
+ "meta": {
+  "model": "groq:openai/gpt-oss-120b",
+  "ts": "2026-12-21T00:53:32",
+  "head": "b4c353d",
+  "dirty_diff_sha": "ec67c6742ac8"
+ },
+ "results": [
+  {
+   "scenario": "S1",
+   "vary": "프로필 A(목표 B+, 계산 실수 잦음, 직전 복습 선호)",
+   "outcome": "no_action",
+   "applied": false,
+   "error": null,
+   "llm_calls": 5,
+   "est_input_tokens": [
+    2067,
+    2393,
+    2707,
+    2975,
+    3277
+   ],
+   "total_tokens": 11070,
+   "tool_calls": [
+    "get_learner_profile",
+    "propose_review",
+    "get_wrong_answers",
+    "propose_review"
+   ],
+   "reads": [
+    "profile",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {},
+   "cuts": {},
+   "summary": null,
+   "silence": null,
+   "record": "007-shortage-demo-linalg-2026-12-23-no_action.json"
+  },
+  {
+   "scenario": "S7-exam_shortage",
+   "vary": "S1 뒤 같은 상태",
+   "outcome": "silent",
+   "applied": false,
+   "error": null,
+   "llm_calls": 0,
+   "est_input_tokens": [],
+   "total_tokens": 0,
+   "tool_calls": [],
+   "reads": [],
+   "priorities": {},
+   "cuts": {},
+   "summary": null,
+   "silence": null,
+   "record": "008-shortage-demo-linalg-2026-12-23-silent.json"
+  },
+  {
+   "scenario": "S7-chatter",
+   "vary": "S1 뒤 같은 상태",
+   "outcome": "silent",
+   "applied": false,
+   "error": null,
+   "llm_calls": 0,
+   "est_input_tokens": [],
+   "total_tokens": 0,
+   "tool_calls": [],
+   "reads": [],
+   "priorities": {},
+   "cuts": {},
+   "summary": null,
+   "silence": null,
+   "record": "009-chatter-1-silent.json"
+  }
+ ]
+}

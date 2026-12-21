@@ -283,7 +283,7 @@
   {
    "role": "tool",
    "name": "apply_plan",
-   "content": "{\"applied\": true, \"brief_file\": \"/Users/yeonji/Desktop/iterleaf-agent/out/briefs/brief-1797772043733.md\", \"summary\": \"행렬식 연습 0.8h 감축, 고윳값·대각화 오답 보강 위해 시간 재배분\"}",
+   "content": "{\"applied\": true, \"brief_file\": \"out/briefs/brief-1797772043733.md\", \"summary\": \"행렬식 연습 0.8h 감축, 고윳값·대각화 오답 보강 위해 시간 재배분\"}",
    "tool_calls": null,
    "finish_reason": null,
    "usage": null,

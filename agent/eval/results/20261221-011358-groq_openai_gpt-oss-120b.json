@@ -1,0 +1,53 @@
+{
+ "meta": {
+  "model": "groq:openai/gpt-oss-120b",
+  "ts": "2026-12-21T01:13:58",
+  "head": "b4c353d",
+  "dirty_diff_sha": "13dec6ce6357"
+ },
+ "results": [
+  {
+   "scenario": "S4",
+   "vary": "프로필 B(목표 통과, 계산 자신, 개념 약함) · 나머지는 S1과 같음",
+   "outcome": "silent_agent",
+   "applied": false,
+   "error": null,
+   "llm_calls": 5,
+   "est_input_tokens": [
+    2069,
+    2713,
+    3033,
+    3548,
+    4005
+   ],
+   "total_tokens": 13460,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "submit_priorities",
+    "apply_plan",
+    "decide_no_action"
+   ],
+   "reads": [
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg"
+   ],
+   "priorities": {
+    "demo-la-2": "high",
+    "demo-la-4": "high",
+    "demo-la-3": "medium",
+    "demo-la-1": "low"
+   },
+   "cuts": {
+    "demo-la-1": 60,
+    "demo-la-3": 90
+   },
+   "summary": "시험까지 2.5시간 부족해 고윳값·대각화와 최종 복습에 집중합니다. 오답 2개가 해당 개념과 연결돼 있어 우선순위가 높았습니다. Ch4와 행렬식 연습을 각각 60분, 90분 줄입니다.",
+   "silence": "사용자가 나중에 검토하겠다고 하여 현재 변경을 보류합니다.",
+   "record": "015-shortage-demo-linalg-2026-12-23-silent_agent.json"
+  }
+ ]
+}

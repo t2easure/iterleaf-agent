@@ -36,10 +36,11 @@ class Run:
 
 def model_options() -> list[dict]:
     opts = [{"id": "mock", "label": "대본 모델 (배선 점검용, API 없음)"}]
-    if os.environ.get("GROQ_API_KEY"):
-        ok = os.environ.get("ITERLEAF_ALLOW_GROQ") == "1"
-        opts.insert(0 if ok else len(opts), {"id": "groq:openai/gpt-oss-120b", "label": "Groq gpt-oss-120b (제출용)" + ("" if ok else " · 호출 막힘")})
-    if shutil.which("claude"):
+    key, ok = bool(os.environ.get("GROQ_API_KEY")), os.environ.get("ITERLEAF_ALLOW_GROQ") == "1"
+    # 키·허용이 없어도 목록에 보여 켜는 방법을 알린다(막힘 표시가 있으면 화면에서 고를 수 없다)
+    why = "" if key and ok else " · 호출 막힘(agent/.env에 GROQ_API_KEY 필요)" if not key else " · 호출 막힘(ITERLEAF_ALLOW_GROQ=1로 실행)"
+    opts.insert(0 if key and ok else len(opts), {"id": "groq:openai/gpt-oss-120b", "label": "Groq gpt-oss-120b (제출용)" + why})
+    if shutil.which("claude") and os.environ.get("ITERLEAF_ALLOW_CLAUDE_CLI") == "1":  # 개인 개발용: 명시적으로 켤 때만
         opts.append({"id": "claude-cli:haiku", "label": "Claude CLI haiku (개발용)"})
     return opts
 
@@ -104,7 +105,8 @@ def install(event: dict, snap: dict) -> None:
     d.mkdir(parents=True, exist_ok=True)
     old = T.load() if (d / "state.json").exists() else {}
     s = {"default_hours": 0, "available_hours": {}, "study_log": [], "wrong_answers": [], "materials": [], **snap,
-         "events": old.get("events", {}), "undo_stack": [], "profile": load_profile(), "memory": memory(), "past": past_feedback()}
+         "events": old.get("events", {}), "undo_stack": [], "profile": load_profile(), "memory": memory(), "past": past_feedback(),
+         "event_kind": event["kind"], "event_material": event.get("material_id")}
     T.save(s)
     (d / "draft.json").unlink(missing_ok=True)
     evs = json.loads((d / "events.json").read_text()) if (d / "events.json").exists() else []
@@ -217,6 +219,8 @@ class Handler(BaseHTTPRequestHandler):
                             return self.send(400, {"error": f"수정 요청은 {MAX_REVISIONS}번까지 가능합니다"})
                         run.revisions += 1
                         run.decision = "revise:" + text
+                        if (T.data_dir() / "state.json").exists():  # 수정 요청과 함께 저장한 기억(보호 항목)을 이번 수정안에도 반영한다
+                            s = T.load(); s["memory"] = memory(); T.save(s)
                     elif d in ("approve", "later"):
                         run.decision = d
                     else:
@@ -267,8 +271,9 @@ class Handler(BaseHTTPRequestHandler):
                     text, scope = (b.get("text") or "").strip(), b.get("scope")
                     if not text or len(text) > 200 or scope not in SCOPES:
                         return self.send(400, {"error": "기억할 내용(200자 이하)과 범위가 필요해요"})
+                    protect = [x for x in (b.get("protect") or []) if isinstance(x, str) and len(x) <= 80][:10]  # 사용자가 직접 고른 '줄이지 않을 항목'
                     item = {"id": uuid.uuid4().hex[:8], "text": text, "scope": scope, "subjectId": b.get("subjectId"), "examDate": b.get("examDate"),
-                            "at": time.strftime("%Y-%m-%d"), "source": b.get("source", "수정 요청")}
+                            "at": time.strftime("%Y-%m-%d"), "source": b.get("source", "수정 요청"), **({"protect": protect} if protect else {})}
                     save_memory(memory() + [item])
                     return self.send(200, {"ok": True, "item": item})
                 if parts == ["api", "memory", "delete"]:

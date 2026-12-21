@@ -8,7 +8,10 @@ from . import events as E, tools as T
 
 MAX_LLM_CALLS = int(os.environ.get("ITERLEAF_MAX_LLM_CALLS", 14))  # 실행 1건당 실제 LLM 호출 상한(승인 뒤 재개 포함)
 DAILY_CAP = int(os.environ.get("ITERLEAF_DAILY_CAP", 90))  # 무료 일일 한도(100)에 여유를 둔 하루 상한
-MAX_INPUT_TOKENS = int(os.environ.get("ITERLEAF_MAX_INPUT_TOKENS", 6000))  # 요청당 입력 추정 상한(무료 등급 요청당 8,000토큰 제한, 공급자 추정치가 더 크게 나온 적이 있음)
+# 요청당 입력 추정 상한은 제공자별로 둔다. Groq 무료 등급은 분당 8,000토큰(입력+출력)이고 v1 실측 출력은 호출당 최대 약 460토큰이라 7,000.
+# Claude CLI는 개인 구독 사용량 절약용 상한이다(일일 원장·분당 페이싱은 Groq만 적용).
+MAX_INPUT_BY_PROVIDER = {"groq": int(os.environ.get("ITERLEAF_MAX_INPUT_TOKENS", 7000)), "claude-cli": int(os.environ.get("ITERLEAF_CLAUDE_MAX_INPUT_TOKENS", 12000))}
+MAX_INPUT_TOKENS = MAX_INPUT_BY_PROVIDER["groq"]
 TOOL_TOKENS = 1600  # 요청마다 붙는 도구 정의(측정값 약 1,540)
 
 
@@ -43,7 +46,19 @@ def scrub(text: str) -> str:
 
 
 def ledger() -> Path:
-    return runs_dir() / "api_ledger.jsonl"
+    return Path(os.environ.get("ITERLEAF_LEDGER", T.ROOT / "runs" / "api_ledger.jsonl"))  # 실제·시연·평가 모두 한 원장(무료 한도는 하나다)
+
+
+DAILY_TOKEN_CAP = int(os.environ.get("ITERLEAF_DAILY_TOKEN_CAP", 190000))  # Groq 무료 등급 일일 토큰 한도(200,000)보다 낮게
+
+
+def tokens_today() -> int:
+    """최근 24시간 실제 사용 토큰(실행이 끝날 때 원장에 남긴 값)"""
+    if not ledger().exists():
+        return 0
+    since = time.time() - 86400
+    ts = lambda r: time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))
+    return sum(r.get("tokens", 0) for r in map(json.loads, filter(None, ledger().read_text().splitlines())) if ts(r) >= since)
 
 
 def used_today() -> int:
@@ -54,24 +69,48 @@ def used_today() -> int:
     return sum(json.loads(l).get("calls", 1) for l in ledger().read_text().splitlines() if l and ts(l) >= since)
 
 
+TPM_BUDGET = int(os.environ.get("ITERLEAF_TPM_BUDGET", 7000))  # 분당 토큰 한도(8,000)보다 낮게: 최근 60초 입력+출력 예상이 넘으면 기다린다
+OUT_GUESS = 1500  # 요청 하나의 출력(추론 포함) 예상
+_window: list[tuple[float, int]] = []
+
+
+def pace(est: int) -> float:
+    """무료 등급 분당 토큰 한도를 넘지 않게 기다린 시간(초)을 돌려준다. 재시도 대신 미리 기다린다"""
+    waited = 0.0
+    while True:
+        now = time.time()
+        _window[:] = [(t, n) for t, n in _window if now - t < 60]
+        used = sum(n for _, n in _window)
+        if not _window or used + est + OUT_GUESS <= TPM_BUDGET:
+            _window.append((now, est + OUT_GUESS))
+            return waited
+        wait = 60 - (now - _window[0][0]) + 0.5
+        time.sleep(wait)
+        waited += wait
+
+
 class CallCap(BaseCallbackHandler):
     """실제 LLM 호출 직전에 실행당 상한과 하루 상한을 확인한다. 넘으면 호출하지 않고 멈춘다(재시도 없음)."""
     raise_error = True
 
-    def __init__(self, run: str, count_daily: bool):
+    def __init__(self, run: str, count_daily: bool, max_input: int | None = None):
         self.n, self.run, self.daily, self.est = 0, run, count_daily, []
+        self.max_input = max_input or MAX_INPUT_TOKENS
 
     def on_chat_model_start(self, serialized, messages, **kw):
         self.n += 1
         est = estimate_tokens(messages[0] if messages else [])
         self.est.append(est)
-        if est > MAX_INPUT_TOKENS:  # 보내 봐야 거부될 요청은 보내지 않는다
-            raise RuntimeError(f"input token budget exceeded (~{est} > {MAX_INPUT_TOKENS}); not calling")
+        if est > self.max_input:  # 보내 봐야 거부될 요청은 보내지 않는다
+            raise RuntimeError(f"input token budget exceeded (~{est} > {self.max_input}); not calling")
         if self.n > MAX_LLM_CALLS:
             raise RuntimeError(f"per-run LLM call cap reached ({MAX_LLM_CALLS})")
         if self.daily:
             if used_today() >= DAILY_CAP:
                 raise RuntimeError(f"daily free-quota guard reached ({DAILY_CAP}); not calling")
+            if tokens_today() + est + OUT_GUESS > DAILY_TOKEN_CAP:  # 호출 수보다 일일 토큰 한도가 먼저 찬다
+                raise RuntimeError(f"daily token guard reached (~{tokens_today()} used, cap {DAILY_TOKEN_CAP}); not calling")
+            self.waited = getattr(self, "waited", 0.0) + pace(est)
             runs_dir().mkdir(exist_ok=True)
             with ledger().open("a") as f:
                 f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "run": self.run, "calls": 1}) + "\n")
@@ -164,25 +203,59 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
         rec["system_prompt_sha"] = hashlib.sha1(SYSTEM.encode()).hexdigest()[:8]
         T.clear_reads()
         agent = build_agent(model)
-        cap = CallCap(event_id, count_daily=model_name.startswith("groq:"))
+        cap = CallCap(event_id, count_daily=model_name.startswith("groq:"), max_input=MAX_INPUT_BY_PROVIDER.get(model_name.split(":")[0]))
         cfg = {"configurable": {"thread_id": f"{event_id}-{time.time()}"}, "callbacks": [cap] + ([Progress(on_step)] if on_step else []), "recursion_limit": 60}
         msgs: list = []
         try:
             result = agent.invoke({"messages": [{"role": "user", "content": E.prompt(s, ev)}]}, cfg)
             todo = list(decisions)
-            while result.get("__interrupt__"):
+            while True:
+                if not result.get("__interrupt__"):
+                    # 모델이 검증을 통과한 제안(draft)을 만들고 승인 요청 없이 멈췄다: 코드가 승인 단계로 넘긴다(기록에 표시)
+                    dpath = T.data_dir() / "draft.json"
+                    asked = not rec["decisions"] or rec["decisions"][-1].startswith("revise:")  # 이미 '나중에'·승인한 제안은 다시 띄우지 않는다
+                    if not asked or not dpath.exists() or _tool_ok(result["messages"], "apply_plan", '"applied": true'):
+                        break
+                    draft = json.loads(dpath.read_text())
+                    st = T.load()
+                    diff = T.diff_plans(st["plan"], draft["plan"])
+                    note = draft.get("rationale") or ""
+                    brief = "\n".join(f"- {o}" for o in draft.get("observations", []))
+                    prop = {"kind": draft.get("kind", "plan"), "summary": note, "brief": brief, "evidence": draft["evidence"], "diff": diff,
+                            "evidence_labels": [{"ref": r, "label": T.ref_label(st, r, T.read_state()["refs"])} for r in draft["evidence"]],
+                            "personal_reads": [{"ref": r, "label": T.ref_label(st, r)} for r in T.read_state()["refs"] if r.startswith(("trait:", "memory:", "profile"))],
+                            "observations": draft.get("observations", []), "personalization": draft.get("personalization", ""), "review": draft.get("review", []),
+                            "cuts": draft["cuts"], "priorities": draft.get("priorities"), "subject_id": draft.get("subject_id"), "plan_before": st["plan"], "plan_after": draft["plan"],
+                            "protected": draft.get("protected", []), "unplaced": draft.get("unplaced", []), "tradeoffs": draft.get("tradeoffs", []), "why_now": draft.get("why_now")}
+                    rec.update(why_now=draft.get("why_now"), tradeoffs=draft.get("tradeoffs", []))
+                    rec.update(evidence=draft["evidence"], diff=diff, cuts=draft["cuts"], priorities=draft.get("priorities"), summary=note, brief=brief, finalized_by="code")
+                    d = todo.pop(0) if todo else (decider(prop) if decider else "hold")
+                    rec["decisions"].append(d)
+                    if d == "approve":
+                        T.apply_plan.invoke({"summary": note, "exam_brief_md": brief})  # 사용자가 승인했다: LLM 호출 없이 반영
+                        result = {"messages": result["messages"] + [ToolMessage(content='{"applied": true}', name="apply_plan", tool_call_id="code-finalize")]}
+                        break
+                    if d.startswith("revise:"):
+                        (T.data_dir() / "draft.json").unlink(missing_ok=True)
+                        with T._LOCK:
+                            rs0 = T.read_state(); rs0["invalid"] = 0; T._write_reads(rs0)
+                        result = agent.invoke({"messages": [{"role": "user", "content": "수정 요청: " + d[7:]}]}, cfg)
+                        continue
+                    break  # 나중에
                 args = result["__interrupt__"][0].value["action_requests"][0]["args"]
                 dpath = T.data_dir() / "draft.json"
                 draft = json.loads(dpath.read_text()) if dpath.exists() else {"plan": [], "evidence": [], "cuts": []}
                 diff = T.diff_plans(T.load()["plan"], draft["plan"])
+                rec.update(why_now=draft.get("why_now"), tradeoffs=draft.get("tradeoffs", []))
                 rec.update(evidence=draft["evidence"], diff=diff, cuts=draft["cuts"], priorities=draft.get("priorities"),
                            summary=args["summary"], brief=args["exam_brief_md"])
                 st = T.load()
                 prop = {"kind": draft.get("kind", "plan"), "summary": args["summary"], "brief": args["exam_brief_md"], "evidence": draft["evidence"], "diff": diff,
-                        "evidence_labels": [{"ref": r, "label": T.ref_label(st, r)} for r in draft["evidence"]],
+                        "evidence_labels": [{"ref": r, "label": T.ref_label(st, r, T.read_state()["refs"])} for r in draft["evidence"]],
                         "observations": draft.get("observations", []), "personalization": draft.get("personalization", ""), "review": draft.get("review", []),
                         "personal_reads": [{"ref": r, "label": T.ref_label(st, r)} for r in T.read_state()["refs"] if r.startswith(("trait:", "memory:", "profile"))],
                         "cuts": draft["cuts"], "priorities": draft.get("priorities"), "subject_id": draft.get("subject_id"),
+                        "protected": draft.get("protected", []), "unplaced": draft.get("unplaced", []), "tradeoffs": draft.get("tradeoffs", []), "why_now": draft.get("why_now"),
                         "plan_before": st["plan"], "plan_after": draft["plan"]}
                 d = todo.pop(0) if todo else (decider(prop) if decider else ask(args, draft, diff) if interactive else "hold")
                 rec["decisions"].append(d)
@@ -200,10 +273,10 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
         rec["applied"] = _tool_ok(msgs, "apply_plan", '"applied": true')
         if rec["applied"]:
             rec["outcome"] = "applied"
+        elif rec["decisions"]:  # 사용자 결정이 먼저다(보류 뒤 모델이 침묵 도구를 불러도 '나중에'로 남긴다)
+            rec["outcome"] = "held" if not rec["decisions"][-1].startswith("revise") else "rejected"
         elif _tool_ok(msgs, "decide_no_action", '"silent": true'):
             rec["outcome"] = "silent_agent"
-        elif rec["decisions"]:
-            rec["outcome"] = "held" if not rec["decisions"][-1].startswith("revise") else "rejected"
         elif "error" in rec:
             rec["outcome"] = "error"
         elif rs["invalid"] >= T.MAX_INVALID:
@@ -212,6 +285,10 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
             rec["outcome"] = "no_action"
         fill(rec, msgs)
         rec["usage"]["est_input_tokens"] = cap.est  # 요청마다 보낸 입력의 추정 토큰(o200k)
+        if cap.daily and rec["usage"]["total_tokens"]:  # 실제 토큰을 실행별로 원장에 누적한다(호출 수는 이미 요청마다 기록)
+            runs_dir().mkdir(exist_ok=True)
+            with ledger().open("a") as f:
+                f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "run": event_id, "calls": 0, "tokens": rec["usage"]["total_tokens"]}) + "\n")
         if rec["outcome"] != "error":
             s = T.load()
             for e in [ev, *ev.get("related", [])]:  # 함께 판단한 사건도 같은 결과로 표시한다

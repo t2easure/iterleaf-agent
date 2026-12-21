@@ -17,6 +17,8 @@ class ScriptedModel(BaseChatModel):
     def _generate(self, messages, stop=None, run_manager=None, **kw):
         step = sum(isinstance(m, AIMessage) for m in messages)
         msg = self.script[step] if step < len(self.script) else AIMessage(content="처리를 마쳤습니다.")
+        if callable(msg):  # 앞선 대화(예: 수정 요청)에 따라 다음 응답을 정한다
+            msg = msg(messages)
         return ChatResult(generations=[ChatGeneration(message=msg)])
 
 
@@ -45,6 +47,7 @@ def script_for(event: dict) -> list:
     notice = m or next((x for x in mats if "선택" not in x["title"]), mats[0] if mats else None)
     reads = _reads(sub, notice["id"] if notice else None)
     obs, pers = ["대본 모델: 도구 결과에서 고른 사실"], "대본 모델: 프로필을 읽었다는 표시"
+    why = {k: "대본 모델: 형식 점검용" for k in ("relevance", "novelty", "urgency", "utility")}
     if m and "선택" in m["title"] + m.get("text", ""):
         return [reads, AIMessage(content="", tool_calls=[_call(10, "decide_no_action", subject_id=sub,
                 reason="대본 모델: 선택 자료라 알리지 않습니다.", evidence=[f"material:{m['id']}"] + logs[:1])])]
@@ -52,14 +55,26 @@ def script_for(event: dict) -> list:
     if event.get("kind") == "weak_concept" and wrong:
         refs = [w["ref"] for w in wrong if w["streak"] == 0][:3] or [wrong[0]["ref"]]
         act = _call(10, "propose_review", subject_id=sub, wrong_refs=refs, message="대본 모델 제안: 반복 오답을 오늘 복습에 올립니다.",
-                    observations=obs, personalization=pers, evidence=evid)
+                    observations=obs, personalization=pers, evidence=evid, why_now=why)
         summary = "대본 모델 제안: 반복해서 틀린 문제를 오늘의 복습에 올립니다."
+        pr = []
     else:
         level = {"study": "high", "practice": "low", "review": "medium"}
         pr = [(t["id"], level.get(t["kind"], "medium"), "유형 기준(대본)") for t in s["tasks"] if t["subjectId"] == sub and T.remaining(t) > 0]
-        act = _call(10, "submit_priorities", subject_id=sub, rationale="대본 모델 제안", evidence=evid, observations=obs, personalization=pers,
+        act = _call(10, "submit_priorities", subject_id=sub, rationale="대본 모델 제안", evidence=evid, observations=obs, personalization=pers, why_now=why,
                     priorities=[{"task_id": t, "level": l, "reason": r} for t, l, r in pr])
         summary = "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다."
-    return [reads, AIMessage(content="", tool_calls=[act]),
-            AIMessage(content="", tool_calls=[_call(11, "apply_plan", summary=summary, exam_brief_md="# 시험 전날 요약\n- 근거: " + ", ".join(evid) + "\n")]),
-            AIMessage(content="처리를 마쳤습니다.")]
+    apply = lambda i, text: AIMessage(content="", tool_calls=[_call(i, "apply_plan", summary=text, exam_brief_md="# 시험 전날 요약\n- 근거: " + ", ".join(evid) + "\n")])
+
+    def after_reject(messages):  # 수정 요청이면 요청에 나온 항목을 지켜 다시 제출(배선 점검용 단순 규칙)
+        last = next((m for m in reversed(messages) if m.type == "tool"), None)  # 사용자 결정은 마지막 도구 응답에 담긴다
+        req = str(last.content).split("수정 요청:", 1)[1] if last is not None and "수정 요청:" in str(last.content) else ""
+        if not req or event.get("kind") == "weak_concept":
+            return AIMessage(content="처리를 마쳤습니다.")
+        words = [w for w in req.split() if len(w) >= 2]
+        pr2 = [{"task_id": t, "level": "high" if any(w[:2] in title for w in words) else l, "reason": "수정 요청 반영(대본)" if any(w[:2] in title for w in words) else r}
+               for (t, l, r), title in zip(pr, [next(x["title"] for x in s["tasks"] if x["id"] == t) for t, _, _ in pr])]
+        return AIMessage(content="", tool_calls=[_call(20, "submit_priorities", subject_id=sub, rationale="대본 모델: 수정 요청 반영", evidence=evid,
+                                                       observations=obs, personalization="대본 모델: 수정 요청을 반영", why_now=why, priorities=pr2)])
+    return [reads, AIMessage(content="", tool_calls=[act]), apply(11, summary), after_reject,
+            apply(21, "대본 모델 수정안: 요청한 항목을 지키고 다시 맞췄습니다."), AIMessage(content="처리를 마쳤습니다.")]

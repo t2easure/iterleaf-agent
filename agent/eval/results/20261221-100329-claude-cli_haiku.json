@@ -1,0 +1,340 @@
+{
+ "meta": {
+  "label": "claude-v2",
+  "reasoning": "low",
+  "model": "claude-cli:haiku",
+  "ts": "2026-12-21T10:03:29",
+  "head": "b4c353d",
+  "dirty_diff_sha": "1c7dd67f0d3b"
+ },
+ "results": [
+  {
+   "scenario": "S1",
+   "vary": "프로필 A(목표 B+, 계산 실수 잦음, 직전 복습 선호)",
+   "outcome": "applied",
+   "applied": true,
+   "error": null,
+   "llm_calls": 5,
+   "est_input_tokens": [
+    2210,
+    3167,
+    3815,
+    4198,
+    4895
+   ],
+   "total_tokens": 95012,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-ch5",
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-2": "high",
+    "demo-la-4": "high",
+    "demo-la-1": "medium",
+    "demo-la-3": "low"
+   },
+   "cuts": {
+    "demo-la-3": 120,
+    "demo-la-1": 30
+   },
+   "summary": "선형대수 시험(12/23)까지 2.5시간이 부족하고, 기말고사 안내에 고윳값·대각화가 3문항 이상 출제될 예정인데 대각화 관련 오답 2개가 아직 풀리지 않았습니다. 제안은 '행렬식 계산 연습' 120분과 'Ch4 벡터공간' 30분을 줄여 부족한 150분을 맞추고, 그 시간을 'Ch5 고윳값·대각화' 학습에 돌리는 것입니다. 승인하면 12/20 계획에서 Ch4는 1시간에서 30분으로, Ch5는 1시간에서 1시간 30분으로 바뀝니다.",
+   "silence": null,
+   "record": "dev/041-shortage-demo-linalg-2026-12-23-applied.json"
+  },
+  {
+   "scenario": "S4",
+   "vary": "프로필 B(목표 통과, 계산 자신, 개념 약함) · 나머지는 S1과 같음",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 6,
+   "est_input_tokens": [
+    2210,
+    3214,
+    3858,
+    4244,
+    4903,
+    5593
+   ],
+   "total_tokens": 115537,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-ch5",
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-2": "high",
+    "demo-la-4": "high",
+    "demo-la-1": "medium",
+    "demo-la-3": "skip"
+   },
+   "cuts": {
+    "demo-la-3": 120,
+    "demo-la-1": 30
+   },
+   "summary": "기말고사 안내에 고윳값·대각화가 3문항 이상 출제된다고 적혀 있는데, 이 개념의 미해결 오답이 2개 남아 있습니다. 시간 부족 2.5시간을 메우려고 행렬식 계산 연습 120분과 Ch4 벡터공간 30분을 줄이고, 그 시간을 고윳값·대각화 공부에 배정하는 것을 제안합니다. 승인하면 이 조정이 적용됩니다.",
+   "silence": null,
+   "record": "dev/042-shortage-demo-linalg-2026-12-23-held.json"
+  },
+  {
+   "scenario": "S5a",
+   "vary": "수정 요청 + 이 과목 기억",
+   "outcome": "rejected",
+   "applied": false,
+   "error": "RuntimeError: input token budget exceeded (~6415 > 6000); not calling",
+   "llm_calls": 6,
+   "est_input_tokens": [
+    2210,
+    3166,
+    3812,
+    4199,
+    4902,
+    5738,
+    6415
+   ],
+   "total_tokens": 118773,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "read_material",
+    "submit_priorities",
+    "apply_plan",
+    "submit_priorities"
+   ],
+   "reads": [
+    "body:demo-m-la-ch5",
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-2": "high",
+    "demo-la-4": "high",
+    "demo-la-1": "medium",
+    "demo-la-3": "skip"
+   },
+   "cuts": {
+    "demo-la-3": 120,
+    "demo-la-1": 30
+   },
+   "summary": "선형대수 시험(12/23)까지 2.5시간이 부족하여, 기말고사 안내상 3문항 이상 출제되는 고윳값·대각화 공부 시간을 늘리는 계획을 제안합니다. 대각화 조건 관련 오답 2개가 아직 풀리지 않은 상태라서, 이 부분을 우선 보강하는 것이 근거입니다. 승인하면 출제 1문항인 행렬식 계산 연습을 120분, Ch4 벡터공간 복습을 30분 줄여 총 150분(2.5시간)을 확보합니다.",
+   "silence": null,
+   "record": "dev/043-shortage-demo-linalg-2026-12-23-rejected.json"
+  },
+  {
+   "scenario": "S5b",
+   "vary": "새 판단: 학습 상태·처리 기록은 초기화, 기억만 유지",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 6,
+   "est_input_tokens": [
+    2210,
+    3287,
+    3934,
+    4319,
+    5094,
+    5743
+   ],
+   "total_tokens": 148690,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-ch5",
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "memory:m-eval",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-2": "high",
+    "demo-la-4": "high",
+    "demo-la-3": "medium",
+    "demo-la-1": "low"
+   },
+   "cuts": {
+    "demo-la-1": 60,
+    "demo-la-4": 90
+   },
+   "summary": "선형대수 시험(12/23)까지 공부 시간이 2.5시간 부족한데, 기말고사 안내에 고윳값·대각화가 3문항 이상 나오고 관련 오답 2개가 아직 해결되지 않았습니다. 그래서 고윳값·대각화 학습 시간을 늘리고, Ch4 벡터공간 60분과 최종 복습 90분을 줄여 부족한 150분(2.5시간)을 채우는 것을 제안합니다. 행렬식 계산 연습은 요청대로 줄이지 않았고, 승인하면 이 계획이 적용됩니다.",
+   "silence": null,
+   "record": "dev/044-shortage-demo-linalg-2026-12-23-held.json"
+  },
+  {
+   "scenario": "S3b",
+   "vary": "시간 부족 없음 · Ch5(진도 20%, 미해결 오답 2개) 보충 예제 · S2b와 단원만 다름",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 6,
+   "est_input_tokens": [
+    2210,
+    3180,
+    3894,
+    4260,
+    4694,
+    5672
+   ],
+   "total_tokens": 101378,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "read_material",
+    "propose_review",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-ch5",
+    "body:demo-m-la-ex5",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-ex5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {},
+   "cuts": {},
+   "summary": "선형대수 Ch5 보충 예제 10문항이 새로 올라왔고, 고윳값·대각화는 기말고사에서 3문항 이상 출제될 예정입니다. 그런데 고유벡터 3개가 독립이면 대각화 가능한지, 고윳값이 중복되면 대각화가 불가능한지 두 문제를 아직 한 번도 맞히지 못했습니다(streak 0). 승인하시면 오늘 복습에 이 두 오답을 먼저 넣고, 일정 시간은 바꾸지 않습니다(cutMinutes 0).",
+   "silence": null,
+   "record": "dev/045-material-demo-m-la-ex5-held.json"
+  },
+  {
+   "scenario": "S9",
+   "vary": "다른 과목 · 시험 범위 변경 공지(공공재 추가, 그래프 40%)",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 6,
+   "est_input_tokens": [
+    2209,
+    3132,
+    3536,
+    3735,
+    4298,
+    4942
+   ],
+   "total_tokens": 118165,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-ec-notice",
+    "log:2026-12-18:demo-ec-2",
+    "log:2026-12-19:demo-ec-1",
+    "material:demo-m-ec-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-econ",
+    "trait:wrong-demo-econ",
+    "wrong:demo-econ:0"
+   ],
+   "priorities": {
+    "demo-ec-2": "high",
+    "demo-ec-3": "high",
+    "demo-ec-4": "high"
+   },
+   "cuts": {},
+   "summary": "경제학원론 기말 범위에 '시장 실패' 중 공공재 파트가 추가되고 그래프 문제 비중이 40%로 늘었다는 공지가 올라왔어요. 공공재가 시장에서 과소공급되는 이유를 '수요가 없어서'로 답한 오답이 아직 풀리지 않았습니다. 남은 시간은 시험 전 가능 시간 안에 들어가 줄인 분량은 0분이고, 승인하면 최종 복습 1.5시간을 12월 24일에서 12월 26일로 옮깁니다.",
+   "silence": null,
+   "record": "dev/046-material-demo-m-ec-notice-held.json"
+  }
+ ]
+}

@@ -3,6 +3,12 @@
 <p align="center"><b>Learn. Reflect. Evolve.</b></p>
 <p align="center"><b>English</b> · <a href="README.ko.md">한국어</a></p>
 
+> **Iterleaf Agent — LangChain Deep Agents 해커톤 제출본.** 심사용 안내(소개·구조·설치·시연·평가 결과·한계)는 **[README.ko.md](README.ko.md)**, 제출 설명서는 **[docs/submission/설명서.md](docs/submission/설명서.md)**에 있습니다.
+>
+> *Not a planner that writes your schedule, but an agent that understands where your studying stands and steps in first, only when it helps.* It notices exam-time shortages, new materials and repeated mistakes on its own, reads the notice, wrong answers, study log and your requests (Deep Agents read tools), decides whether to speak at all, and proposes what to drop for this exam or what to review. Nothing changes until you approve (`interrupt_on`), and every decision is logged.
+>
+> Quick start (no API key needed): `npm ci && npm run agent:setup && npm run demo` → http://127.0.0.1:3100 → **Agent** → **개발자·시연 모드** → **데모 데이터 불러오기**. Real LLM: put `GROQ_API_KEY` in `agent/.env` and run `ITERLEAF_ALLOW_GROQ=1 npm run demo`.
+
 <br>
 
 <h2 align="center">Everyone learns<br>at their own pace.</h2>

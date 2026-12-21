@@ -117,3 +117,12 @@ def test_memory_api_scopes_and_delete(srv):
 def test_proposal_has_readable_evidence_and_explanations(srv):
     v = wait(srv, start(srv, "e1"), {"awaiting"})["proposal"]
     assert v["observations"] and v["personalization"] and all(not x["label"].startswith(("material:", "wrong:", "log:")) for x in v["evidence_labels"])
+
+
+def test_memory_saved_with_revise_applies_to_the_revised_proposal(srv):
+    run = start(srv, "e1")
+    wait(srv, run, {"awaiting"})
+    assert call(srv, "/api/memory", {"text": "행렬식은 줄이지 마", "scope": "exam", "subjectId": "linalg", "examDate": "2026-12-24", "protect": ["la-3"]})[0] == 200
+    assert call(srv, f"/api/runs/{run}/decision", {"decision": "revise", "text": "행렬식은 줄이지 마"})[0] == 200
+    v = wait(srv, run, {"awaiting"})  # 수정안
+    assert [x["task_id"] for x in v["proposal"]["protected"]] == ["la-3"] and "la-3" not in {c["task_id"] for c in v["proposal"]["cuts"]}

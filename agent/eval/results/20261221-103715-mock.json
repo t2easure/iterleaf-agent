@@ -1,0 +1,457 @@
+{
+ "meta": {
+  "label": "mock-check",
+  "reasoning": "low",
+  "model": "mock",
+  "ts": "2026-12-21T10:37:15",
+  "head": "b4c353d",
+  "dirty_diff_sha": "aac0141d4dc3"
+ },
+ "results": [
+  {
+   "scenario": "S1",
+   "vary": "프로필 A(목표 B+, 계산 실수 잦음, 직전 복습 선호)",
+   "outcome": "applied",
+   "applied": true,
+   "error": null,
+   "llm_calls": 3,
+   "est_input_tokens": [
+    2504,
+    4242,
+    4712
+   ],
+   "total_tokens": 0,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-1": "high",
+    "demo-la-2": "high",
+    "demo-la-3": "low",
+    "demo-la-4": "medium"
+   },
+   "cuts": {
+    "demo-la-3": 120,
+    "demo-la-4": 30
+   },
+   "summary": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+   "silence": null,
+   "record": "dev/049-shortage-demo-linalg-2026-12-23-applied.json",
+   "why_now": {
+    "relevance": "대본 모델: 형식 점검용",
+    "novelty": "대본 모델: 형식 점검용",
+    "urgency": "대본 모델: 형식 점검용",
+    "utility": "대본 모델: 형식 점검용"
+   },
+   "tradeoffs": [
+    {
+     "task_id": "demo-la-4",
+     "title": "최종 복습",
+     "minutes": 30,
+     "level": "medium"
+    }
+   ],
+   "brief": "# 시험 전날 요약\n- 근거: material:demo-m-la-notice, wrong:demo-linalg:0, log:2026-12-16:demo-la-1\n"
+  },
+  {
+   "scenario": "S4",
+   "vary": "프로필 B(목표 통과, 계산 자신, 개념 약함) · 나머지는 S1과 같음",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 4,
+   "est_input_tokens": [
+    2504,
+    4289,
+    4759,
+    4851
+   ],
+   "total_tokens": 0,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-1": "high",
+    "demo-la-2": "high",
+    "demo-la-3": "low",
+    "demo-la-4": "medium"
+   },
+   "cuts": {
+    "demo-la-3": 120,
+    "demo-la-4": 30
+   },
+   "summary": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+   "silence": null,
+   "record": "dev/050-shortage-demo-linalg-2026-12-23-held.json",
+   "why_now": {
+    "relevance": "대본 모델: 형식 점검용",
+    "novelty": "대본 모델: 형식 점검용",
+    "urgency": "대본 모델: 형식 점검용",
+    "utility": "대본 모델: 형식 점검용"
+   },
+   "tradeoffs": [
+    {
+     "task_id": "demo-la-4",
+     "title": "최종 복습",
+     "minutes": 30,
+     "level": "medium"
+    }
+   ],
+   "brief": "# 시험 전날 요약\n- 근거: material:demo-m-la-notice, wrong:demo-linalg:0, log:2026-12-16:demo-la-1\n"
+  },
+  {
+   "scenario": "S5a",
+   "vary": "수정 요청 + 이 과목 기억",
+   "outcome": "applied",
+   "applied": true,
+   "error": null,
+   "llm_calls": 5,
+   "est_input_tokens": [
+    2504,
+    4242,
+    4712,
+    4797,
+    5303
+   ],
+   "total_tokens": 0,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "submit_priorities",
+    "apply_plan",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-1": "high",
+    "demo-la-2": "high",
+    "demo-la-3": "high",
+    "demo-la-4": "medium"
+   },
+   "cuts": {
+    "demo-la-4": 150
+   },
+   "summary": "대본 모델 수정안: 요청한 항목을 지키고 다시 맞췄습니다.",
+   "silence": null,
+   "record": "dev/051-shortage-demo-linalg-2026-12-23-applied.json",
+   "why_now": {
+    "relevance": "대본 모델: 형식 점검용",
+    "novelty": "대본 모델: 형식 점검용",
+    "urgency": "대본 모델: 형식 점검용",
+    "utility": "대본 모델: 형식 점검용"
+   },
+   "tradeoffs": [
+    {
+     "task_id": "demo-la-4",
+     "title": "최종 복습",
+     "minutes": 150,
+     "level": "medium"
+    }
+   ],
+   "brief": "# 시험 전날 요약\n- 근거: material:demo-m-la-notice, wrong:demo-linalg:0, log:2026-12-16:demo-la-1\n"
+  },
+  {
+   "scenario": "S5b",
+   "vary": "새 판단: 학습 상태·처리 기록은 초기화, 기억만 유지",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 4,
+   "est_input_tokens": [
+    2504,
+    4364,
+    4867,
+    4959
+   ],
+   "total_tokens": 0,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "memory:m-eval",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-1": "high",
+    "demo-la-2": "high",
+    "demo-la-3": "low",
+    "demo-la-4": "medium"
+   },
+   "cuts": {
+    "demo-la-4": 150
+   },
+   "summary": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+   "silence": null,
+   "record": "dev/052-shortage-demo-linalg-2026-12-23-held.json",
+   "why_now": {
+    "relevance": "대본 모델: 형식 점검용",
+    "novelty": "대본 모델: 형식 점검용",
+    "urgency": "대본 모델: 형식 점검용",
+    "utility": "대본 모델: 형식 점검용"
+   },
+   "tradeoffs": [
+    {
+     "task_id": "demo-la-4",
+     "title": "최종 복습",
+     "minutes": 150,
+     "level": "medium"
+    }
+   ],
+   "brief": "# 시험 전날 요약\n- 근거: material:demo-m-la-notice, wrong:demo-linalg:0, log:2026-12-16:demo-la-1\n"
+  },
+  {
+   "scenario": "S2b",
+   "vary": "시간 부족 없음 · Ch4(진도 80%, 반복 오답 없음) 보충 예제",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 4,
+   "est_input_tokens": [
+    2504,
+    4316,
+    4630,
+    4722
+   ],
+   "total_tokens": 0,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-ex4",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-ex4",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-1": "high",
+    "demo-la-2": "high",
+    "demo-la-3": "low",
+    "demo-la-4": "medium"
+   },
+   "cuts": {},
+   "summary": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+   "silence": null,
+   "record": "dev/053-material-demo-m-la-ex4-held.json",
+   "why_now": {
+    "relevance": "대본 모델: 형식 점검용",
+    "novelty": "대본 모델: 형식 점검용",
+    "urgency": "대본 모델: 형식 점검용",
+    "utility": "대본 모델: 형식 점검용"
+   },
+   "tradeoffs": [],
+   "brief": "# 시험 전날 요약\n- 근거: material:demo-m-la-ex4, wrong:demo-linalg:0, log:2026-12-16:demo-la-1\n"
+  },
+  {
+   "scenario": "S3b",
+   "vary": "시간 부족 없음 · Ch5(진도 20%, 미해결 오답 2개) 보충 예제 · S2b와 단원만 다름",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 4,
+   "est_input_tokens": [
+    2504,
+    4306,
+    4620,
+    4712
+   ],
+   "total_tokens": 0,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-ex5",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-ex5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-1": "high",
+    "demo-la-2": "high",
+    "demo-la-3": "low",
+    "demo-la-4": "medium"
+   },
+   "cuts": {},
+   "summary": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+   "silence": null,
+   "record": "dev/054-material-demo-m-la-ex5-held.json",
+   "why_now": {
+    "relevance": "대본 모델: 형식 점검용",
+    "novelty": "대본 모델: 형식 점검용",
+    "urgency": "대본 모델: 형식 점검용",
+    "utility": "대본 모델: 형식 점검용"
+   },
+   "tradeoffs": [],
+   "brief": "# 시험 전날 요약\n- 근거: material:demo-m-la-ex5, wrong:demo-linalg:0, log:2026-12-16:demo-la-1\n"
+  },
+  {
+   "scenario": "S9",
+   "vary": "다른 과목 · 시험 범위 변경 공지(공공재 추가, 그래프 40%)",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 4,
+   "est_input_tokens": [
+    2503,
+    3979,
+    4317,
+    4409
+   ],
+   "total_tokens": 0,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-ec-notice",
+    "log:2026-12-18:demo-ec-2",
+    "log:2026-12-19:demo-ec-1",
+    "material:demo-m-ec-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-econ",
+    "trait:wrong-demo-econ",
+    "wrong:demo-econ:0"
+   ],
+   "priorities": {
+    "demo-ec-2": "high",
+    "demo-ec-3": "low",
+    "demo-ec-4": "medium"
+   },
+   "cuts": {},
+   "summary": "대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.",
+   "silence": null,
+   "record": "dev/055-material-demo-m-ec-notice-held.json",
+   "why_now": {
+    "relevance": "대본 모델: 형식 점검용",
+    "novelty": "대본 모델: 형식 점검용",
+    "urgency": "대본 모델: 형식 점검용",
+    "utility": "대본 모델: 형식 점검용"
+   },
+   "tradeoffs": [],
+   "brief": "# 시험 전날 요약\n- 근거: material:demo-m-ec-notice, wrong:demo-econ:0, log:2026-12-18:demo-ec-2\n"
+  }
+ ]
+}

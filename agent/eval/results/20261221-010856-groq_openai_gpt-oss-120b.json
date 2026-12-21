@@ -1,0 +1,79 @@
+{
+ "meta": {
+  "model": "groq:openai/gpt-oss-120b",
+  "ts": "2026-12-21T01:08:56",
+  "head": "b4c353d",
+  "dirty_diff_sha": "bca32cb124fa"
+ },
+ "results": [
+  {
+   "scenario": "S2",
+   "vary": "시간 부족 없음 · 관련 오답 없는 Ch4 선택 자료",
+   "outcome": "no_action",
+   "applied": false,
+   "error": null,
+   "llm_calls": 4,
+   "est_input_tokens": [
+    2072,
+    2734,
+    3061,
+    3401
+   ],
+   "total_tokens": 9179,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "decide_no_action"
+   ],
+   "reads": [
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg"
+   ],
+   "priorities": {},
+   "cuts": {},
+   "summary": null,
+   "silence": "선택 자료이며 시험 범위와 직접 관련이 없으므로 현재 일정에 추가할 필요가 없습니다.",
+   "record": "013-material-demo-m-la-extra-no_action.json"
+  },
+  {
+   "scenario": "S3",
+   "vary": "시간 부족 없음 · 반복 오답이 있는 Ch5 선택 자료(S2와 자료만 다름)",
+   "outcome": "silent_agent",
+   "applied": false,
+   "error": null,
+   "llm_calls": 5,
+   "est_input_tokens": [
+    2075,
+    2732,
+    3054,
+    3395,
+    3571
+   ],
+   "total_tokens": 12287,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "read_material",
+    "decide_no_action"
+   ],
+   "reads": [
+    "material:demo-m-la-extra2",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg"
+   ],
+   "priorities": {},
+   "cuts": {},
+   "summary": null,
+   "silence": "선택 자료는 시험 출제와 직접 관련이 없으며, 현재 일정에 이미 Ch5 학습이 포함돼 있습니다.",
+   "record": "014-material-demo-m-la-extra2-silent_agent.json"
+  }
+ ]
+}

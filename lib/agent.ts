@@ -15,7 +15,21 @@ export type Proposal = {
   kind: "plan" | "review"; evidence_labels: { ref: string; label: string }[]; personal_reads?: { ref: string; label: string }[]; observations: string[]; personalization: string; review: { ref: string; question: string }[];
   summary: string; brief: string; evidence: string[]; diff: string[]; cuts: { task_id: string; title: string; minutes: number }[];
   priorities: Priority[]; subject_id: string; plan_before: PlanItem[]; plan_after: PlanItem[];
+  protected?: { task_id: string; title: string; request: string }[]; unplaced?: { task_id: string; title: string; minutes: number }[]; tradeoffs?: { task_id: string; title: string; minutes: number; level: string }[];
 };
+
+/** LLM이 쓴 문장을 사용자에게 보일 말로: 내부 표기(등급 영어, 항목 id, 근거 ref)와 어색한 표현을 바꾼다 */
+export function humanize(text: string, tasks: { id: string; title: string }[]) {
+  let s = text.replace(/\s*[(`](?:ref:\s*)?(?:material|wrong|log|trait|memory|schedule|profile|body)[^)`]*[)`]/g, "");
+  for (const t of tasks) s = s.replace(new RegExp(`${t.id.replace(/[-]/g, "\\-")}\\s*\\((${t.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\)`, "g"), "$1").replaceAll(t.id, t.title);
+  return s
+    .replace(/\b(?:high|High)\b(\s*(?:수준|우선순위|등급))?/g, "높은 우선순위").replace(/\b(?:medium|Medium)\b(\s*(?:수준|우선순위|등급))?/g, "보통 우선순위")
+    .replace(/\b(?:low|Low)\b(\s*(?:수준|우선순위|등급))?/g, "낮은 우선순위").replace(/\bskip\b/g, "생략")
+    .replace(/포기(?:된|한|하고|해|할)?/g, (m) => ({ 포기: "생략", 포기된: "생략한", 포기한: "생략한", 포기하고: "생략하고", 포기해: "생략해", 포기할: "생략할" })[m] ?? "생략")
+    .replace(/절감(?:합니다|해요|하고|해)?/g, (m) => ({ 절감: "줄임", 절감합니다: "줄입니다", 절감해요: "줄여요", 절감하고: "줄이고", 절감해: "줄여" })[m] ?? "줄임")
+    .replace(/우선순위이라/g, "우선순위라").replace(/우선순위이고/g, "우선순위고")
+    .replace(/\s{2,}/g, " ");
+}
 export type RunResult = {
   outcome: string; applied: boolean; final_response_ok: boolean; gate: { act: boolean; reason: string }; provider: string; purpose: string;
   usage: { llm_calls: number; total_tokens: number }; cuts?: Proposal["cuts"]; error?: string; final_message?: string;
@@ -26,7 +40,7 @@ export type RunView = {
   proposal: Proposal | null; result: RunResult | null; error: string | null; revisions: number; max_revisions: number;
 };
 export type AgentConfig = { models: { id: string; label: string }[]; profile: { goal: string; habits: string[] }; active_run: string | null; silent_today?: number };
-export type MemoryItem = { id: string; text: string; scope: "exam" | "subject" | "always"; subjectId?: string; examDate?: string; at: string };
+export type MemoryItem = { id: string; text: string; scope: "exam" | "subject" | "always"; subjectId?: string; examDate?: string; at: string; protect?: string[] };
 export type AgentRecord = { file: string; ts: string; event: string; text?: string; outcome: string; provider: string; purpose: string; tokens: number; gate: string; model: string; subjectId?: string; brief?: string; app_applied?: boolean };
 
 export async function agentApi<T>(path: string, body?: unknown): Promise<T> {
@@ -96,6 +110,7 @@ export function snapshot(schedule: Schedule, today: string) {
     default_hours: 0,
     available_hours: available,
     plan: schedule.days.flatMap((d) => d.slots.map((x) => ({ date: d.date, task_id: x.taskId, hours: r2(x.hours) }))),
+    pins: st.pins.filter((p) => p.date >= today && ids.has(taskSubject.get(p.taskId) ?? "")).map((p) => ({ date: p.date, task_id: p.taskId, hours: r2(p.hours) })), // 사용자가 고정한 공부: Agent가 옮기거나 지우지 않는다
     study_log: st.logs.filter((l) => ids.has(taskSubject.get(l.taskId) ?? "")).slice(-40).map((l) => ({ date: l.date, task_id: l.taskId, hours: r2(l.hoursSpent), note: `진도 ${Math.round(l.fractionDelta * 100)}%` })),
     wrong_answers: side.wrong.filter((w) => ids.has(w.subjectId)).map((w) => ({ id: w.id, subjectId: w.subjectId, question: w.q, my_answer: w.picked != null ? w.choices[w.picked] ?? "" : "", correct_answer: w.choices[w.answer] ?? "", streak: w.box ?? 0 })),
     materials: st.materials.filter((m) => ids.has(m.subjectId)).map((m) => ({ id: m.id, subjectId: m.subjectId, title: m.title, new: daysBetween(m.addedAt.slice(0, 10), today) <= 3, text: m.text ?? "" })),
@@ -166,9 +181,8 @@ export function applyProposal(p: Proposal, today: string, schedule: Schedule): {
     byDate.set(e.date, [...(byDate.get(e.date) ?? []), { taskId: e.task_id, subjectId: subj.get(e.task_id)!, hours: r2(e.hours) }]);
   }
   const days = [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([date, slots]) => ({ date, slots }));
-  // 앞으로의 고정은 새 일정에 그대로 남은 것만 둔다 (고정이 제안을 되돌리지 않게)
-  const pins = cur.pins.filter((x) => x.date < today || days.some((d) => d.date === x.date && d.slots.some((s) => s.taskId === x.taskId)));
-  cur.commit("Agent 제안을 적용했어요", { pins, tasks });
+  const pins = cur.pins; // 사용자가 고정한 일정은 그대로 둔다(Agent 배분이 고정 시간을 비워 두고 짠다)
+  cur.commit("Agent 제안을 적용했어요", { tasks });
   const key = planKey({ subjects: cur.subjects, tasks, availability: cur.availability, logs: cur.logs, pins, today, extraReview: extraReview(side.wrong, side.memos) });
   const at = Date.now();
   useStore.getState().savePlan({ key, days, ai: true, at });

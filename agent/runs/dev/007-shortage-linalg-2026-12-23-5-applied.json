@@ -310,7 +310,7 @@
   {
    "role": "tool",
    "name": "apply_plan",
-   "content": "{\"applied\": true, \"brief_file\": \"/Users/yeonji/Desktop/iterleaf-agent/agent/out/briefs/brief-1797776699629.md\", \"summary\": \"대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.\"}",
+   "content": "{\"applied\": true, \"brief_file\": \"agent/out/briefs/brief-1797776699629.md\", \"summary\": \"대본 모델 제안: 문제풀이 항목을 낮추고 개념·복습을 우선합니다.\"}",
    "tool_calls": null,
    "finish_reason": null,
    "usage": null

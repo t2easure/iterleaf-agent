@@ -60,9 +60,9 @@ export function ChangesSheet({ c, subjects, onUndo, onClose }: { c: Changes; sub
           }).filter((x) => Math.abs(x.d) > 1e-6);
           return ex.length ? (
             <div className="rounded-xl bg-[#fdf3dc] px-3 py-2.5 text-[13px] text-[#7a5410]">
-              <p className="font-semibold">{t("이번 시험에서 빼는 공부")}</p>
+              <p className="font-semibold">{t("이번 시험에서 생략할 공부")}</p>
               <ul className="mt-1 space-y-0.5">{ex.map(({ a, d }) => <li key={a.id}>{a.title} {d > 0 ? "−" : "+"}{fmtH(Math.abs(d))}{a.excluded?.reason ? ` · ${a.excluded.reason}` : ""}</li>)}</ul>
-              <p className="mt-1 text-[12px] opacity-80">{t("공부를 끝낸 것이 아니라 범위를 줄인 것이라 준비도는 그대로예요.")}</p>
+              <p className="mt-1 text-[12px] opacity-80">{t("공부를 끝낸 게 아니라 범위를 줄인 것이라 준비도는 그대로예요.")}</p>
             </div>
           ) : null;
         })()}

@@ -407,7 +407,7 @@
   {
    "role": "tool",
    "name": "apply_plan",
-   "content": "{\"applied\": true, \"brief_file\": \"/Users/yeonji/Desktop/iterleaf-agent/out/briefs/brief-1797771574376.md\", \"summary\": \"선형대수 고윳값·대각화와 벡터공간 오답 보강, 행렬식 연습 0.8h 축소, 경제학 일정 전부 삭제해 부족 0.8h 메움.\"}",
+   "content": "{\"applied\": true, \"brief_file\": \"out/briefs/brief-1797771574376.md\", \"summary\": \"선형대수 고윳값·대각화와 벡터공간 오답 보강, 행렬식 연습 0.8h 축소, 경제학 일정 전부 삭제해 부족 0.8h 메움.\"}",
    "tool_calls": null,
    "finish_reason": null
   },

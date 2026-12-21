@@ -1,0 +1,441 @@
+{
+ "ts": "2026-12-21T01:15:19",
+ "event": {
+  "id": "shortage-demo-linalg-2026-12-23-5",
+  "kind": "exam_shortage",
+  "text": "선형대수 시험이 3일 남았는데 공부 시간이 2시간 30분 부족해요.",
+  "subjectId": "demo-linalg",
+  "key": "2026-12-23:5",
+  "related": [
+   {
+    "id": "weak-demo-linalg-2",
+    "kind": "weak_concept",
+    "subjectId": "demo-linalg",
+    "key": "2",
+    "text": "선형대수에서 아직 못 맞힌 오답이 2개 있어요."
+   }
+  ]
+ },
+ "model": "groq:openai/gpt-oss-120b",
+ "provider": "groq",
+ "purpose": "final",
+ "profile": {
+  "goal": "선형대수 B+ 이상, 경제학원론은 통과",
+  "habits": [
+   "계산 문제에서 실수가 잦음",
+   "시험 직전엔 새 내용보다 복습을 선호"
+  ],
+  "max_daily_hours": 24
+ },
+ "gate": {
+  "act": true,
+  "reason": "새 사실이 있어 판단 필요"
+ },
+ "tool_calls": [
+  {
+   "name": "get_schedule",
+   "args": {}
+  },
+  {
+   "name": "get_learner_profile",
+   "args": {
+    "subject_id": "demo-linalg"
+   }
+  },
+  {
+   "name": "propose_review",
+   "args": {
+    "evidence": [
+     "trait:wrong-demo-linalg"
+    ],
+    "message": "오늘은 아직 틀린 두 개의 고유벡터·대각화 문제를 복습해 정확히 이해하도록 하세요.",
+    "observations": [
+     "선형대수 시험까지 3일 남았고 2시간 30분 부족합니다.",
+     "오답 2개가 반복적으로 틀렸습니다."
+    ],
+    "personalization": "사용자는 계산 실수가 잦고 시험 직전 복습을 선호하므로, 핵심 오답을 바로 잡는 것이 효율적입니다.",
+    "subject_id": "demo-linalg",
+    "wrong_refs": [
+     "wrong-demo-linalg"
+    ]
+   }
+  },
+  {
+   "name": "submit_priorities",
+   "args": {
+    "evidence": [
+     "schedule:demo-linalg",
+     "profile",
+     "trait:wrong-demo-linalg",
+     "trait:adherence"
+    ],
+    "observations": [
+     "시험까지 3일 남았고 2시간 30분 공부 시간이 부족합니다.",
+     "남은 과제 중 고윳값·대각화 학습에 3.2시간 필요합니다.",
+     "오답 2개가 고유벡터·대각화와 관련돼 반복 오류가 있습니다."
+    ],
+    "personalization": "사용자는 계산 실수가 잦고 복습을 선호하므로, 핵심 개념 복습에 집중하고 덜 중요한 연습을 줄이는 것이 좋습니다.",
+    "priorities": [
+     {
+      "level": "high",
+      "reason": "고윳값·대각화는 오답 원인이며 시험 핵심",
+      "task_id": "demo-la-2"
+     },
+     {
+      "level": "high",
+      "reason": "최종 복습은 시험 직전 복습 선호와 일치",
+      "task_id": "demo-la-4"
+     },
+     {
+      "level": "medium",
+      "reason": "행렬식 계산 연습은 중요하지만 고윳값보다 우선순위 낮음",
+      "task_id": "demo-la-3"
+     },
+     {
+      "level": "low",
+      "reason": "Ch4 벡터공간은 이미 학습량 충분",
+      "task_id": "demo-la-1"
+     },
+     {
+      "level": "skip",
+      "reason": "시간 부족 해소를 위해 low 수준 과제 제외",
+      "task_id": "demo-la-1"
+     }
+    ],
+    "rationale": "시간 부족을 메우기 위해 low 과제를 포기하고 핵심 고윳값·대각화와 복습에 집중합니다.",
+    "subject_id": "demo-linalg"
+   }
+  },
+  {
+   "name": "apply_plan",
+   "args": {
+    "exam_brief_md": "## 시험 범위 및 약점\n- **고윳값·대각화**: 오답 2개(고유벡터 독립성, 중복 고윳값 대각화 가능 여부)와 직접 연관돼 집중 복습 필요 (ref: trait:wrong-demo-linalg).\n- **최종 복습**: 시험 직전 복습 선호에 맞춰 전체 개념 재점검.\n\n## 학습 계획 (조정된 내용)\n- **demo-la-2 (고윳값·대각화)**: 오늘 2시간, 내일 1.5시간으로 늘림.\n- **demo-la-4 (최종 복습)**: 2026-12-22에 3시간 진행.\n\n## 포기된 과제\n- **demo-la-1 (Ch4 벡터공간)**: 60분 포기.\n- **demo-la-3 (행렬식 계산 연습)**: 90분 포기.\n\n> 목표: B+ 이상 달성, 계산 실수 최소화와 복습 중심 학습 습관 활용.\n",
+    "summary": "시험까지 3일 남아 2시간 30분 부족한 상황에서 고윳값·대각화와 최종 복습에 집중하도록 계획을 조정했습니다. Ch4 벡터공간과 행렬식 연습을 포기해 총 150분을 절감합니다."
+   }
+  }
+ ],
+ "decisions": [
+  "approve"
+ ],
+ "evidence": [
+  "schedule",
+  "profile",
+  "trait:wrong-demo-linalg",
+  "trait:adherence"
+ ],
+ "diff": [
+  "2026-12-20 demo-la-1: 1h -> 0h",
+  "2026-12-20 demo-la-2: 1h -> 2.0h",
+  "2026-12-21 demo-la-2: 2h -> 1.5h",
+  "2026-12-21 demo-la-3: 0h -> 0.5h"
+ ],
+ "applied": true,
+ "final_response_ok": true,
+ "reads": [
+  "profile",
+  "schedule",
+  "trait:adherence",
+  "trait:speed-demo-linalg",
+  "trait:wrong-demo-linalg"
+ ],
+ "usage": {
+  "llm_calls": 5,
+  "input_tokens": 12153,
+  "output_tokens": 1055,
+  "total_tokens": 13208,
+  "est_input_tokens": [
+   2097,
+   2742,
+   3069,
+   3300,
+   3876
+  ]
+ },
+ "system_prompt_sha": "7621826f",
+ "cuts": [
+  {
+   "task_id": "demo-la-1",
+   "title": "Ch4 벡터공간",
+   "minutes": 60
+  },
+  {
+   "task_id": "demo-la-3",
+   "title": "행렬식 계산 연습",
+   "minutes": 90
+  }
+ ],
+ "priorities": [
+  {
+   "task_id": "demo-la-2",
+   "level": "high",
+   "reason": "고윳값·대각화는 오답 원인이며 시험 핵심"
+  },
+  {
+   "task_id": "demo-la-4",
+   "level": "high",
+   "reason": "최종 복습은 시험 직전 복습 선호와 일치"
+  },
+  {
+   "task_id": "demo-la-3",
+   "level": "medium",
+   "reason": "행렬식 계산 연습은 중요하지만 고윳값보다 우선순위 낮음"
+  },
+  {
+   "task_id": "demo-la-1",
+   "level": "low",
+   "reason": "Ch4 벡터공간은 이미 학습량 충분"
+  },
+  {
+   "task_id": "demo-la-1",
+   "level": "skip",
+   "reason": "시간 부족 해소를 위해 low 수준 과제 제외"
+  }
+ ],
+ "summary": "시험까지 3일 남아 2시간 30분 부족한 상황에서 고윳값·대각화와 최종 복습에 집중하도록 계획을 조정했습니다. Ch4 벡터공간과 행렬식 연습을 포기해 총 150분을 절감합니다.",
+ "brief": "## 시험 범위 및 약점\n- **고윳값·대각화**: 오답 2개(고유벡터 독립성, 중복 고윳값 대각화 가능 여부)와 직접 연관돼 집중 복습 필요 (ref: trait:wrong-demo-linalg).\n- **최종 복습**: 시험 직전 복습 선호에 맞춰 전체 개념 재점검.\n\n## 학습 계획 (조정된 내용)\n- **demo-la-2 (고윳값·대각화)**: 오늘 2시간, 내일 1.5시간으로 늘림.\n- **demo-la-4 (최종 복습)**: 2026-12-22에 3시간 진행.\n\n## 포기된 과제\n- **demo-la-1 (Ch4 벡터공간)**: 60분 포기.\n- **demo-la-3 (행렬식 계산 연습)**: 90분 포기.\n\n> 목표: B+ 이상 달성, 계산 실수 최소화와 복습 중심 학습 습관 활용.\n",
+ "invalid_submits": 1,
+ "outcome": "applied",
+ "trace": [
+  {
+   "role": "human",
+   "name": null,
+   "content": "[이벤트] 선형대수 시험이 3일 남았는데 공부 시간이 2시간 30분 부족해요. (subject_id: demo-linalg)\n- 함께 생긴 일: 선형대수에서 아직 못 맞힌 오답이 2개 있어요.\n오늘: 2026-12-20. 사용자에 대해서는 get_learner_profile로 확인하세요.",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "",
+   "tool_calls": [
+    {
+     "name": "get_schedule",
+     "args": {},
+     "id": "fc_0fa7245b-3845-400d-821f-1bfa4e34ca2c",
+     "type": "tool_call"
+    }
+   ],
+   "finish_reason": "tool_calls",
+   "usage": {
+    "input_tokens": 1568,
+    "output_tokens": 36,
+    "total_tokens": 1604,
+    "input_token_details": {
+     "cache_read": 1280
+    },
+    "output_token_details": {
+     "reasoning": 17
+    }
+   }
+  },
+  {
+   "role": "tool",
+   "name": "get_schedule",
+   "content": "{\"today\": \"2026-12-20\", \"dailyCapacity\": {\"2026-12-20\": 2, \"2026-12-21\": 2, \"2026-12-22\": 3, \"2026-12-23\": 4, \"2026-12-24\": 4, \"2026-12-25\": 4, \"2026-12-26\": 4}, \"subjects\": [{\"id\": \"demo-linalg\", \"name\": \"선형대수\", \"examDate\": \"2026-12-23\", \"capacityHoursBeforeExam\": 7, \"remainingHours\": 8.8, \"shortageHours\": 2.5, \"remainingTasks\": [{\"id\": \"demo-la-1\", \"title\": \"Ch4 벡터공간\", \"kind\": \"study\", \"remainingHours\": 0.6}, {\"id\": \"demo-la-2\", \"title\": \"Ch5 고윳값·대각화\", \"kind\": \"study\", \"remainingHours\": 3.2}, {\"id\": \"demo-la-3\", \"title\": \"행렬식 계산 연습\", \"kind\": \"practice\", \"remainingHours\": 2}, {\"id\": \"demo-la-4\", \"title\": \"최종 복습\", \"kind\": \"review\", \"remainingHours\": 3}]}, {\"id\": \"demo-econ\", \"name\": \"경제학원론\", \"examDate\": \"2026-12-27\", \"capacityHoursBeforeExam\": 23, \"remainingHours\": 5.5, \"shortageHours\": 0, \"remainingTasks\": [{\"id\": \"demo-ec-2\", \"title\": \"시장 실패\", \"kind\": \"study\", \"remainingHours\": 1.5}, {\"id\": \"demo-ec-3\", \"title\": \"그래프 문제 연습\", \"kind\": \"practice\", \"remainingHours\": 2}, {\"id\": \"demo-ec-4\", \"title\": \"최종 복습\", \"kind\": \"review\", \"remainingHours\": 2}]}], \"currentPlan\": [\"2026-12-20 demo-la-1 1h\", \"2026-12-20 demo-la-2 1h\", \"2026-12-21 demo-la-2 2h\", \"2026-12-22 demo-la-4 3h\", \"2026-12-23 demo-ec-2 1.5h\", \"2026-12-23 demo-ec-3 2h\", \"2026-12-24 demo-ec-4 1.5h\", \"2026-12-26 demo-ec-4 0.5h\"], \"userPinned\": []}",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "",
+   "tool_calls": [
+    {
+     "name": "get_learner_profile",
+     "args": {
+      "subject_id": "demo-linalg"
+     },
+     "id": "fc_dd61e8e5-3bbd-457c-970a-0dfe5e585bf5",
+     "type": "tool_call"
+    }
+   ],
+   "finish_reason": "tool_calls",
+   "usage": {
+    "input_tokens": 2182,
+    "output_tokens": 46,
+    "total_tokens": 2228,
+    "input_token_details": {
+     "cache_read": 1280
+    },
+    "output_token_details": {
+     "reasoning": 17
+    }
+   }
+  },
+  {
+   "role": "tool",
+   "name": "get_learner_profile",
+   "content": "{\"stated\": {\"ref\": \"profile\", \"goal\": \"선형대수 B+ 이상, 경제학원론은 통과\", \"habits\": [\"계산 문제에서 실수가 잦음\", \"시험 직전엔 새 내용보다 복습을 선호\"]}, \"observed\": [{\"ref\": \"trait:speed-demo-linalg\", \"text\": \"선형대수: 예상과 비슷한 속도로 공부해요\", \"evidence\": \"공부 기록 2건: 실제 3.2시간 / 예상 3.2시간\"}, {\"ref\": \"trait:wrong-demo-linalg\", \"text\": \"선형대수: 아직 못 맞힌 오답 2개\", \"evidence\": \"\\\"3x3 행렬의 고유벡터가 3개 독립이면 대각화 가능한가?\\\", \\\"고윳값이 중복되면 대각화가 불가능한가?\\\"\"}, {\"ref\": \"trait:adherence\", \"text\": \"최근 7일 공부 가능 시간의 22%를 실제로 공부했어요\", \"evidence\": \"실제 6.2시간 / 가능 28시간 (7일)\"}], \"memory\": [], \"past\": []}",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "",
+   "tool_calls": [
+    {
+     "name": "propose_review",
+     "args": {
+      "evidence": [
+       "trait:wrong-demo-linalg"
+      ],
+      "message": "오늘은 아직 틀린 두 개의 고유벡터·대각화 문제를 복습해 정확히 이해하도록 하세요.",
+      "observations": [
+       "선형대수 시험까지 3일 남았고 2시간 30분 부족합니다.",
+       "오답 2개가 반복적으로 틀렸습니다."
+      ],
+      "personalization": "사용자는 계산 실수가 잦고 시험 직전 복습을 선호하므로, 핵심 오답을 바로 잡는 것이 효율적입니다.",
+      "subject_id": "demo-linalg",
+      "wrong_refs": [
+       "wrong-demo-linalg"
+      ]
+     },
+     "id": "fc_7b291d06-f590-474f-9da2-b14d0df43565",
+     "type": "tool_call"
+    }
+   ],
+   "finish_reason": "tool_calls",
+   "usage": {
+    "input_tokens": 2481,
+    "output_tokens": 196,
+    "total_tokens": 2677,
+    "output_token_details": {
+     "reasoning": 25
+    }
+   }
+  },
+  {
+   "role": "tool",
+   "name": "propose_review",
+   "content": "{\"ok\": false, \"errors\": [\"this event is a time shortage: a review does not free any time. Use submit_priorities (decide what to give up).\"]}",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "",
+   "tool_calls": [
+    {
+     "name": "submit_priorities",
+     "args": {
+      "evidence": [
+       "schedule:demo-linalg",
+       "profile",
+       "trait:wrong-demo-linalg",
+       "trait:adherence"
+      ],
+      "observations": [
+       "시험까지 3일 남았고 2시간 30분 공부 시간이 부족합니다.",
+       "남은 과제 중 고윳값·대각화 학습에 3.2시간 필요합니다.",
+       "오답 2개가 고유벡터·대각화와 관련돼 반복 오류가 있습니다."
+      ],
+      "personalization": "사용자는 계산 실수가 잦고 복습을 선호하므로, 핵심 개념 복습에 집중하고 덜 중요한 연습을 줄이는 것이 좋습니다.",
+      "priorities": [
+       {
+        "level": "high",
+        "reason": "고윳값·대각화는 오답 원인이며 시험 핵심",
+        "task_id": "demo-la-2"
+       },
+       {
+        "level": "high",
+        "reason": "최종 복습은 시험 직전 복습 선호와 일치",
+        "task_id": "demo-la-4"
+       },
+       {
+        "level": "medium",
+        "reason": "행렬식 계산 연습은 중요하지만 고윳값보다 우선순위 낮음",
+        "task_id": "demo-la-3"
+       },
+       {
+        "level": "low",
+        "reason": "Ch4 벡터공간은 이미 학습량 충분",
+        "task_id": "demo-la-1"
+       },
+       {
+        "level": "skip",
+        "reason": "시간 부족 해소를 위해 low 수준 과제 제외",
+        "task_id": "demo-la-1"
+       }
+      ],
+      "rationale": "시간 부족을 메우기 위해 low 과제를 포기하고 핵심 고윳값·대각화와 복습에 집중합니다.",
+      "subject_id": "demo-linalg"
+     },
+     "id": "fc_66aa438e-fb1f-4d61-a085-d8eb903296b1",
+     "type": "tool_call"
+    }
+   ],
+   "finish_reason": "tool_calls",
+   "usage": {
+    "input_tokens": 2686,
+    "output_tokens": 421,
+    "total_tokens": 3107,
+    "input_token_details": {
+     "cache_read": 1536
+    },
+    "output_token_details": {
+     "reasoning": 36
+    }
+   }
+  },
+  {
+   "role": "tool",
+   "name": "submit_priorities",
+   "content": "{\"ok\": true, \"cutMinutes\": [{\"task_id\": \"demo-la-1\", \"title\": \"Ch4 벡터공간\", \"minutes\": 60}, {\"task_id\": \"demo-la-3\", \"title\": \"행렬식 계산 연습\", \"minutes\": 90}], \"diff\": [\"2026-12-20 demo-la-1: 1h -> 0h\", \"2026-12-20 demo-la-2: 1h -> 2.0h\", \"2026-12-21 demo-la-2: 2h -> 1.5h\", \"2026-12-21 demo-la-3: 0h -> 0.5h\"]}",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  },
+  {
+   "role": "ai",
+   "name": null,
+   "content": "",
+   "tool_calls": [
+    {
+     "name": "apply_plan",
+     "args": {
+      "exam_brief_md": "## 시험 범위 및 약점\n- **고윳값·대각화**: 오답 2개(고유벡터 독립성, 중복 고윳값 대각화 가능 여부)와 직접 연관돼 집중 복습 필요 (ref: trait:wrong-demo-linalg).\n- **최종 복습**: 시험 직전 복습 선호에 맞춰 전체 개념 재점검.\n\n## 학습 계획 (조정된 내용)\n- **demo-la-2 (고윳값·대각화)**: 오늘 2시간, 내일 1.5시간으로 늘림.\n- **demo-la-4 (최종 복습)**: 2026-12-22에 3시간 진행.\n\n## 포기된 과제\n- **demo-la-1 (Ch4 벡터공간)**: 60분 포기.\n- **demo-la-3 (행렬식 계산 연습)**: 90분 포기.\n\n> 목표: B+ 이상 달성, 계산 실수 최소화와 복습 중심 학습 습관 활용.\n",
+      "summary": "시험까지 3일 남아 2시간 30분 부족한 상황에서 고윳값·대각화와 최종 복습에 집중하도록 계획을 조정했습니다. Ch4 벡터공간과 행렬식 연습을 포기해 총 150분을 절감합니다."
+     },
+     "id": "fc_dbfbacbe-202e-4b43-9f7d-0f8cb1975bcd",
+     "type": "tool_call"
+    }
+   ],
+   "finish_reason": "tool_calls",
+   "usage": {
+    "input_tokens": 3236,
+    "output_tokens": 356,
+    "total_tokens": 3592,
+    "input_token_details": {
+     "cache_read": 2560
+    },
+    "output_token_details": {
+     "reasoning": 15
+    }
+   }
+  },
+  {
+   "role": "tool",
+   "name": "apply_plan",
+   "content": "{\"applied\": true, \"brief_file\": \"agent/out/briefs/brief-1797783568523.md\", \"summary\": \"시험까지 3일 남아 2시간 30분 부족한 상황에서 고윳값·대각화와 최종 복습에 집중하도록 계획을 조정했습니다. Ch4 벡터공간과 행렬식 연습을 포기해 총 150분을 절감합니다.\"}",
+   "tool_calls": null,
+   "finish_reason": null,
+   "usage": null
+  }
+ ],
+ "final_message": "{\"applied\": true, \"brief_file\": \"agent/out/briefs/brief-1797783568523.md\", \"summary\": \"시험까지 3일 남아 2시간 30분 부족한 상황에서 고윳값·대각화와 최종 복습에 집중하도록 계획을 조정했습니다. Ch4 벡터공간과 행렬식 연습을 포기해 총 150분을 절감합니다.\"}",
+ "data_dir": "demo-live",
+ "record_file": "001-shortage-demo-linalg-2026-12-23-5-applied.json",
+ "app_applied": true,
+ "app_result": {
+  "kind": "plan",
+  "excluded_minutes": 150,
+  "review_items": 0,
+  "saved_plan_at": 1797783568531
+ }
+}

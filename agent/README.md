@@ -5,7 +5,7 @@
 
 - 사용자: 선형대수·경제학원론 시험을 앞둔 학생. 목표·습관·하루 공부 상한을 가진 `profile`(바꾸면 판단과 일정이 달라짐)
 - 입력: `data/events.json`의 로컬 이벤트 재생(부족 알림, 새 공지, 중복 알림, 잡담, 도움 안 되는 선택 자료)
-- 판단: ① 사전 차단(중복·잡담·해결 건은 LLM 호출 없이 침묵) ② Deep Agent가 읽기 도구 4개로 원문을 읽고 **침묵**(`decide_no_action`)하거나 **항목별 우선순위**(`submit_priorities`)를 제출
+- 판단: ① 사전 차단(중복·잡담·해결 건은 LLM 호출 없이 침묵) ② Deep Agent가 읽기 도구 6개로 원문을 읽고 **침묵**(`decide_no_action`), **항목별 우선순위**(`submit_priorities`), **오답 복습**(`propose_review`) 중 하나를 고른다. 개입할 때는 관련성·새 정보·시급성·유용성(`why_now`)을 남긴다
 - 일정: 우선순위를 코드(`allocate`)가 날짜별 시간으로 바꾼다. 시간이 모자라면 낮은 등급부터 부족분만 잘라내 "포기한 시간(분)"으로 보여 준다. 다른 과목 일정은 건드리지 않는다
 - 통제: `apply_plan`만 쓰기 도구이고 `interrupt_on`으로 승인 전에는 실행되지 않음. 나중에·수정 요청·되돌리기 지원
 - 기록: 이벤트마다 `runs/*.json`(게이트 판단, 실제 읽은 근거, 도구 호출, 우선순위, 포기 시간, 결정, `applied`/`final_response_ok`, 토큰, 전체 대화). LangSmith trace는 `LANGSMITH_TRACING=true`와 키로 자동
@@ -39,7 +39,7 @@ export ITERLEAF_MODEL=groq:openai/gpt-oss-120b   # 키는 .env(gitignore) 또는
 
 ## 모델 선택
 - 제출용 실행: `groq:openai/gpt-oss-120b`(무료 한도, `runs/` 기록). 다른 `provider:model` 문자열(openai, anthropic 등)도 그대로 쓸 수 있다.
-- 개발·디버깅용(선택): `claude-cli:haiku`는 Claude Code 구독으로 `claude -p`를 호출하는 어댑터다. `ANTHROPIC_API_KEY`는 자식 프로세스에서 제거하고 Claude의 기본 도구와 외부 MCP는 끈다. 기록은 `runs/dev/`에 따로 쌓인다. 설치돼 있지 않아도 제출물은 동작한다.
+- 개발·디버깅용(선택, `ITERLEAF_ALLOW_CLAUDE_CLI=1`일 때만 목록에 보임): `claude-cli:haiku`는 Claude Code 구독으로 `claude -p`를 호출하는 어댑터다. `ANTHROPIC_API_KEY`는 자식 프로세스에서 제거하고 Claude의 기본 도구와 외부 MCP는 끈다. 기록은 `runs/dev/`에 따로 쌓인다. 설치돼 있지 않아도 제출물은 동작한다.
 
 ## 알려진 한계
 - 근거 확인은 "읽은 ref를 인용했는지"까지다. 요약 문장이 원문과 일치하는지는 검증하지 않는다.

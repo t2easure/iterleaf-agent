@@ -12,5 +12,6 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("ITERLEAF_DATA", str(tmp_path))
     monkeypatch.setenv("ITERLEAF_OUT", str(tmp_path / "out"))
     monkeypatch.setenv("ITERLEAF_RUNS", str(tmp_path / "runs"))
+    monkeypatch.setenv("ITERLEAF_LEDGER", str(tmp_path / "runs" / "api_ledger.jsonl"))
     from iterleaf_agent import tools
     tools.reset()

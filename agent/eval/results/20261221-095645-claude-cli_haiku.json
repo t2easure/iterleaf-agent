@@ -1,0 +1,60 @@
+{
+ "meta": {
+  "label": "claude-smoke",
+  "reasoning": "low",
+  "model": "claude-cli:haiku",
+  "ts": "2026-12-21T09:56:45",
+  "head": "b4c353d",
+  "dirty_diff_sha": "1c7dd67f0d3b"
+ },
+ "results": [
+  {
+   "scenario": "S2b",
+   "vary": "시간 부족 없음 · Ch4(진도 80%, 반복 오답 없음) 보충 예제",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 5,
+   "est_input_tokens": [
+    2210,
+    3500,
+    4062,
+    4271,
+    4822
+   ],
+   "total_tokens": 100858,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "read_material",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "propose_review"
+   ],
+   "reads": [
+    "body:demo-m-la-ch5",
+    "body:demo-m-la-ex4",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-ex4",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {},
+   "cuts": {},
+   "summary": "대각화 개념에서 아직 틀린 오답 2개(streak 0)를 오늘 복습에 넣자고 제안해요. 기말고사에서 고윳값·대각화가 3문항 이상 나올 예정이라 시험 전에 정리가 필요해요.",
+   "silence": null,
+   "record": "dev/040-material-demo-m-la-ex4-held.json"
+  }
+ ]
+}

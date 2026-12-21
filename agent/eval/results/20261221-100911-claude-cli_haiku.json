@@ -1,0 +1,130 @@
+{
+ "meta": {
+  "label": "claude-v2-S5a-cap12k",
+  "reasoning": "low",
+  "model": "claude-cli:haiku",
+  "ts": "2026-12-21T10:09:11",
+  "head": "b4c353d",
+  "dirty_diff_sha": "1c7dd67f0d3b"
+ },
+ "results": [
+  {
+   "scenario": "S5a",
+   "vary": "수정 요청 + 이 과목 기억",
+   "outcome": "applied",
+   "applied": true,
+   "error": null,
+   "llm_calls": 7,
+   "est_input_tokens": [
+    2210,
+    3169,
+    3818,
+    4208,
+    4947,
+    5873,
+    6679
+   ],
+   "total_tokens": 175894,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "read_material",
+    "submit_priorities",
+    "apply_plan",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-ch5",
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-3": "high",
+    "demo-la-2": "high",
+    "demo-la-4": "medium",
+    "demo-la-1": "skip"
+   },
+   "cuts": {
+    "demo-la-1": 60,
+    "demo-la-4": 90
+   },
+   "summary": "기말고사 안내에 고윳값·대각화가 3문항 이상 출제되고, 대각화 관련 오답 2개는 아직 맞히지 못한 상태입니다. 선형대수 남은 공부가 시험 전 가능 시간보다 2.5시간(150분) 많아서, 계산 실수가 잦다는 요청에 따라 행렬식 계산 연습은 유지하고 Ch4 벡터공간 60분과 최종 복습 90분을 줄이는 방안을 제안합니다. 최종 복습이 줄어드는 만큼 Ch5 대각화 개념을 직접 복습해 보완하는 것을 권하며, 승인하면 총 150분이 줄어 시험 전 일정 안에 들어옵니다.",
+   "silence": null,
+   "record": "dev/047-shortage-demo-linalg-2026-12-23-applied.json"
+  },
+  {
+   "scenario": "S5b",
+   "vary": "새 판단: 학습 상태·처리 기록은 초기화, 기억만 유지",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 6,
+   "est_input_tokens": [
+    2210,
+    3288,
+    3935,
+    4320,
+    5104,
+    5886
+   ],
+   "total_tokens": 97153,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-ch5",
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "memory:m-eval",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-2": "high",
+    "demo-la-3": "high",
+    "demo-la-4": "medium",
+    "demo-la-1": "low"
+   },
+   "cuts": {
+    "demo-la-1": 60,
+    "demo-la-4": 90
+   },
+   "summary": "기말고사 안내에 고윳값·대각화가 3문항 이상 나올 예정인데, 대각화 관련 오답 2개가 아직 틀린 상태입니다. 그래서 Ch5 고윳값·대각화와 행렬식 계산 연습을 우선하고, Ch4 벡터공간 60분과 최종 복습 90분을 줄이는 방안을 제안합니다. 승인하면 150분 부족분이 줄어들며, 행렬식 계산 연습은 요청대로 그대로 유지됩니다.",
+   "silence": null,
+   "record": "dev/048-shortage-demo-linalg-2026-12-23-held.json"
+  }
+ ]
+}

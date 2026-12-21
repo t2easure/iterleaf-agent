@@ -867,12 +867,12 @@
   {
    "role": "tool",
    "name": "apply_plan",
-   "content": "{\"applied\": true, \"brief_file\": \"/Users/yeonji/Desktop/iterleaf-agent/out/briefs/brief-1797772259917.md\", \"summary\": \"행렬식 연습 0.8시간 감축, 최종 복습 1.6시간 확대, 오답 개념 복습 추가\"}",
+   "content": "{\"applied\": true, \"brief_file\": \"out/briefs/brief-1797772259917.md\", \"summary\": \"행렬식 연습 0.8시간 감축, 최종 복습 1.6시간 확대, 오답 개념 복습 추가\"}",
    "tool_calls": null,
    "finish_reason": null,
    "usage": null,
    "reasoning_tokens": null
   }
  ],
- "final_message": "{\"applied\": true, \"brief_file\": \"/Users/yeonji/Desktop/iterleaf-agent/out/briefs/brief-1797772259917.md\", \"summary\": \"행렬식 연습 0.8시간 감축, 최종 복습 1.6시간 확대, 오답 개념 복습 추가\"}"
+ "final_message": "{\"applied\": true, \"brief_file\": \"out/briefs/brief-1797772259917.md\", \"summary\": \"행렬식 연습 0.8시간 감축, 최종 복습 1.6시간 확대, 오답 개념 복습 추가\"}"
 }

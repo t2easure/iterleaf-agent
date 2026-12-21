@@ -1,0 +1,57 @@
+{
+ "meta": {
+  "model": "groq:openai/gpt-oss-120b",
+  "ts": "2026-12-21T01:33:36",
+  "head": "b4c353d",
+  "dirty_diff_sha": "52a9e7372d62"
+ },
+ "results": [
+  {
+   "scenario": "S5b",
+   "vary": "새 판단: 학습 상태·처리 기록 초기화, 이전에 저장한 기억만 있음",
+   "outcome": "held",
+   "applied": false,
+   "error": "RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit reached for model `openai/gpt-oss-120b` in organization `org_01knesegxrew0a8y916mcmf5wz` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 196112, Requested 4220. Please try again in 2m23.424s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'tokens', 'code': 'rate_limit_exceeded'}}",
+   "llm_calls": 5,
+   "est_input_tokens": [
+    2084,
+    2730,
+    3099,
+    3360,
+    3838,
+    4272
+   ],
+   "total_tokens": 13038,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "memory:m-eval",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg"
+   ],
+   "priorities": {
+    "demo-la-2": "high",
+    "demo-la-1": "high",
+    "demo-la-4": "medium",
+    "demo-la-3": "low"
+   },
+   "cuts": {
+    "demo-la-3": 120,
+    "demo-la-4": 30
+   },
+   "summary": "시험 범위와 반복 오답을 확인했고, 행렬식 연습 2시간과 최종 복습 30분을 줄입니다.",
+   "silence": null,
+   "record": "017-shortage-demo-linalg-2026-12-23-held.json"
+  }
+ ]
+}
