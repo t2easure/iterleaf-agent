@@ -3,9 +3,9 @@
 <p align="center"><b>Learn. Reflect. Evolve.</b></p>
 <p align="center"><b>English</b> · <a href="README.ko.md">한국어</a></p>
 
-> **Iterleaf Agent — LangChain Deep Agents 해커톤 제출본.** 심사용 안내(소개·구조·설치·시연·평가 결과·한계)는 **[README.ko.md](README.ko.md)**, 제출 설명서는 **[docs/submission/설명서.md](docs/submission/설명서.md)**에 있습니다.
+> **Iterleaf Agent — LangChain Deep Agents 해커톤 제출본.** 심사용 안내(소개·구조·설치·시연·평가 결과·한계)는 **[README.ko.md](README.ko.md)**, 제출 설명서는 **[docs/submission/설명서.pdf](docs/submission/설명서.pdf)**(A4 10쪽)에 있습니다.
 >
-> *Not a planner that writes your schedule, but an agent that understands where your studying stands and steps in first, only when it helps.* It notices exam-time shortages, new materials and repeated mistakes on its own, reads the notice, wrong answers, study log and your requests (Deep Agents read tools), decides whether to speak at all, and proposes what to drop for this exam or what to review. Nothing changes until you approve (`interrupt_on`), and every decision is logged.
+> *Not a planner that writes your schedule, but an agent that understands where your studying stands and steps in first, only when it helps.* It notices exam-time shortages, new materials and repeated mistakes on its own, reads the notice, wrong answers, study log and your requests (Deep Agents read tools), decides whether to speak at all, and proposes what to drop for this exam or what to review. It separates progress from achievement: a unit can be 100% studied yet still weak in quiz accuracy, and this was evaluated on the developer's own exam-period records (1,178 quiz answers), replayed day by day and kept local. Nothing changes until you approve (`interrupt_on`), and every decision is logged.
 >
 > The install command and online demo further below are the **original Iterleaf app without the agent**.
 >
@@ -188,7 +188,6 @@ npm test             # scheduling and AI response tests
 npm run build:html   # single HTML file without a server (no AI features)
 ```
 
-- Demo: pushing to main runs [.github/workflows/demo.yml](.github/workflows/demo.yml), which publishes the single HTML file to GitHub Pages.
 - README images: [scripts/readme/](scripts/readme/) (captured with fictional sample data; animations are `clips.mjs`)
 
 - Scheduling: [lib/scheduler.ts](lib/scheduler.ts)
