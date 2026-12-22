@@ -16,7 +16,7 @@ const keep = process.argv[4];
 fs.mkdirSync(out, { recursive: true });
 const T0 = Date.now(), log = [], errors = [];
 const note = (k, v = "") => { log.push({ s: Math.round((Date.now() - T0) / 1000), k, v }); console.log(`[${Math.round((Date.now() - T0) / 1000)}s] ${k} ${v}`); };
-const ENDED = /끝까지 처리하지 못했어요|제안을 만들지 못했어요|확인했지만 알리지 않았어요|바꿀 것이 없었어요|제안을 수정하지 못했어요|모델 사용 한도/;
+const ENDED = /끝까지 처리하지 못했어요|제안을 만들지 못했어요|확인했지만 알리지 않았어요|바꿀 것이 없었어요|제안을 수정하지 못했어요|모델 사용 한도|확인 중 문제가 발생했어요|변경할 내용이 없었어요|별도 제안은 하지 않았어요|수정안을 만들지 못했어요|AI 모델의 사용 한도/;
 let browser, context, page, status = "started";
 
 const shot = async (name) => { try { await page.screenshot({ path: `${out}/${name}.png` }); note("장면", name); } catch (e) { note("장면 실패", `${name}: ${e.message.split("\n")[0]}`); } };
@@ -63,15 +63,15 @@ try {
   note("시작 레일", await rail()); await shot("01-부족-감지-전");
 
   // 사용자는 아무것도 누르지 않는다. Agent 실행이 시작된 시각부터 잰다
-  const begun = await waitFor({ checking: /Agent가 확인하고 있어요/, proposal: /Agent가 먼저 확인했어요/, ended: ENDED }, 90);
+  const begun = await waitFor({ checking: /(Agent가|학습 상황을) 확인하고 있어요/, proposal: /Agent가 먼저 확인했어요|^Agent 제안$/, ended: ENDED }, 90);
   const tRun = Date.now(); note("자동 시작", begun);
   if (begun === "timeout") throw new Error("90초 안에 Agent가 시작하지 않음");
   if (begun === "checking") await shot("02-자동으로-확인-시작");
-  const first = await waitFor({ proposal: /Agent가 먼저 확인했어요/, ended: ENDED }, 480);
+  const first = await waitFor({ proposal: /Agent가 먼저 확인했어요|^Agent 제안$/, ended: ENDED }, 480);
   note("실행 시작부터 첫 결과까지(초)", Math.round((Date.now() - tRun) / 1000));
   if (first !== "proposal") { status = `첫 결과: ${first}`; await shot("03-결과-제안-아님"); throw new Error(status); }
   await page.waitForTimeout(800); await shot("03-제안");
-  for (const [b, name] of [["바꾸는 이유", "04-바꾸는-이유"], [/^근거 \d/, "05-근거"], ["항목별 이유", "06-항목별-이유"], ["공부 방법", "07-공부-방법"]])
+  for (const [b, name] of [[/^(바꾸는 이유|조정 이유|제안 이유)$/, "04-바꾸는-이유"], [/^근거 \d/, "05-근거"], [/^항목별 (이유|설명)$/, "06-항목별-이유"], ["공부 방법", "07-공부-방법"]])
     if (await step(name, () => page.getByRole("button", { name: b }).first().click())) { await page.waitForTimeout(1200); await shot(name); }
 
   if (keep) {
@@ -85,7 +85,7 @@ try {
       if (ok) {
         await page.waitForTimeout(600); await shot("08-수정-요청-작성");
         const t1 = Date.now(); await step("보내기", () => btn("보내기", true).click());
-        const rev = await waitFor({ revised: /요청대로 지킨 항목/, ended: ENDED }, 480);
+        const rev = await waitFor({ revised: /요청(대로 지킨|에 따라 유지한) 항목/, ended: ENDED }, 480);
         note("수정 요청부터 수정안까지(초)", `${Math.round((Date.now() - t1) / 1000)} (${rev})`);
         if (rev !== "revised") { status = `수정 결과: ${rev}`; await shot("09-수정-결과-제안-아님"); throw new Error(status); }
         await page.waitForTimeout(800); await shot("09-수정안");
@@ -95,13 +95,13 @@ try {
 
   if (await step("변경 내용 확인", () => btn("변경 내용 확인").click())) { await page.waitForTimeout(2000); await shot("10-변경-비교"); await page.keyboard.press("Escape"); await page.waitForTimeout(600); }
   await step("승인", () => btn("승인", true).click());
-  const applied = await waitRail(/이번 시험 생략/, 30) || await visible(/제안을 적용했어요/);
+  const applied = await waitRail(/이번 시험 (생략|대비 학습량)/, 30) || await visible(/(제안을 (적용|반영)했어요|학습 일정을 변경했어요)/);
   note("승인 후 레일", `${await rail()} (${applied ? "반영 확인" : "반영 미확인"})`); await shot("11-승인-후");
   if (!applied) { status = "승인 후 반영 미확인"; throw new Error(status); }
   await step("되돌리기", () => btn("되돌리기").click());
   const undone = await waitRail(/부족/, 30);
   note("되돌린 뒤 레일", `${await rail()} (${undone ? "되돌림 확인" : "되돌림 미확인"})`); await shot("12-되돌린-뒤");
-  if (await step("활동 기록 열기", () => page.getByRole("button", { name: /^(활동|Agent)$/ }).first().click({ timeout: 5000 }))) { await page.waitForTimeout(1500); await shot("13-활동-기록"); await page.keyboard.press("Escape"); }
+  if (await step("활동 기록 열기", () => page.getByRole("button", { name: /^(활동|활동 기록|Agent)$/ }).first().click({ timeout: 5000 }))) { await page.waitForTimeout(1500); await shot("13-활동-기록"); await page.keyboard.press("Escape"); }
   status = undone ? "완료" : "되돌림 미확인";
 } catch (e) {
   note("중단", e.message.split("\n")[0]);
