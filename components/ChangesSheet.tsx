@@ -35,12 +35,12 @@ export function ChangesSheet({ c, subjects, onUndo, onClose }: { c: Changes; sub
   return (
     <Sheet wide title={c.label} onClose={onClose}>
       <div className="space-y-3">
-        <p className="text-[13px] text-neutral-500">{dates.length ? t("{n}일의 일정이 바뀌었어요. 빨강은 빠진 공부, 초록은 새로 들어간 공부, 노랑은 시간이 바뀐 공부예요.", { n: dates.length }) : t("일정은 그대로예요.")}</p>
+        <p className="text-[13px] text-neutral-500">{dates.length ? t("{n}일간의 학습 일정이 조정되었어요. 빨간색은 제외된 항목, 초록색은 추가된 항목, 노란색은 공부 시간이 변경된 항목이에요.", { n: dates.length }) : t("일정은 그대로예요.")}</p>
         {dates.length > 0 && (
           <div className="grid grid-cols-[72px_1fr_1fr] gap-x-3 gap-y-2">
             <span />
-            <span className="px-2 text-[12px] font-semibold text-neutral-500">{t("이전")}</span>
-            <span className="px-2 text-[12px] font-semibold text-neutral-500">{t("바뀐 뒤")}</span>
+            <span className="px-2 text-[12px] font-semibold text-neutral-500">{t("변경 전")}</span>
+            <span className="px-2 text-[12px] font-semibold text-neutral-500">{t("변경 후")}</span>
             {dates.map((d) => {
               const a = slotsOf(c.before, d), b = slotsOf(c.after, d);
               return [
@@ -60,9 +60,9 @@ export function ChangesSheet({ c, subjects, onUndo, onClose }: { c: Changes; sub
           }).filter((x) => Math.abs(x.d) > 1e-6);
           return ex.length ? (
             <div className="rounded-xl bg-[#fdf3dc] px-3 py-2.5 text-[13px] text-[#7a5410]">
-              <p className="font-semibold">{t("이번 시험에서 생략할 공부")}</p>
+              <p className="font-semibold">{t("이번 시험 대비 계획에서 줄일 공부")}</p>
               <ul className="mt-1 space-y-0.5">{ex.map(({ a, d }) => <li key={a.id}>{a.title} {d > 0 ? "−" : "+"}{fmtH(Math.abs(d))}{a.excluded?.reason ? ` · ${a.excluded.reason}` : ""}</li>)}</ul>
-              <p className="mt-1 text-[12px] opacity-80">{t("공부를 끝낸 게 아니라 범위를 줄인 것이라 준비도는 그대로예요.")}</p>
+              <p className="mt-1 text-[12px] opacity-80">{t("공부하지 않은 항목을 완료 처리하는 것이 아니라, 이번 시험을 대비한 공부 범위를 조정하는 것이므로 기존 학습 진도는 유지돼요.")}</p>
             </div>
           ) : null;
         })()}

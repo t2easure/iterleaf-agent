@@ -114,7 +114,7 @@ export default function App() {
       if (lastChange.quiet) return;
       // AI가 일정을 다시 짰으면 바뀐 내용을 바로 양쪽으로 비교해 보여 준다
       if (moved && lastChange.label === t("일정을 다시 짰어요")) { setToast(null); setChanges(c); return; }
-      setToast({ id: lastChange.id, label: lastChange.label, detail: moved ? t("공부 일정 {n}개 변경", { n: moved }) : "", changes: moved ? c : undefined });
+      setToast({ id: lastChange.id, label: lastChange.label, detail: moved ? t("일정 {n}개 변경", { n: moved }) : "", changes: moved ? c : undefined });
       return;
     }
     prev.current = { schedule, tasks };
@@ -281,7 +281,7 @@ export default function App() {
             {toast.label}
             {toast.detail && <span className="block truncate text-[13px] text-neutral-300">{toast.detail}</span>}
           </span>
-          {toast.changes && <button className="h-8 shrink-0 rounded-md px-2.5 font-semibold text-white hover:bg-white/10" onClick={() => { setChanges(toast.changes!); setToast(null); }}>{t("변경 보기")}</button>}
+          {toast.changes && <button className="h-8 shrink-0 rounded-md px-2.5 font-semibold text-white hover:bg-white/10" onClick={() => { setChanges(toast.changes!); setToast(null); }}>{t("변경 내용 보기")}</button>}
           {history.length > 0 && <button className="h-8 shrink-0 rounded-md px-2.5 font-semibold text-indigo-300 hover:bg-white/10" onClick={() => { undo(); setToast(null); }}>{t("되돌리기")}</button>}
           <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-white/10" onClick={() => setToast(null)} aria-label={t("알림 닫기")}><Icon name="x" className="h-4 w-4" /></button>
         </div>

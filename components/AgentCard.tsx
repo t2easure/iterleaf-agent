@@ -6,7 +6,7 @@ import { useStore } from "@/lib/store";
 import { useSide } from "@/lib/side";
 import { fmtH } from "@/lib/format";
 import {
-  agentApi, applyProposal, currentKey, DEMO_MATERIALS, DEMO_MODE, detectEvents, ensureTexts, hasRealData, humanize, learnerTraits, loadDemo, proposedDays, snapshot,
+  agentApi, applyProposal, currentKey, DEMO_MATERIALS, DEMO_MODE, detectEvents, ensureTexts, hasRealData, humanize, learnerTraits, loadDemo, outcomeText, polishText, proposalKind, proposedDays, snapshot,
   type AgentConfig, type AgentEvent, type AgentRecord, type MemoryItem, type Proposal, type RunResult, type RunView,
 } from "@/lib/agent";
 import { ChangesSheet } from "./ChangesSheet";
@@ -15,17 +15,17 @@ import { Dot, Icon, Sheet, tint, ui } from "./ui";
 const SENT = "iterleaf-agent-sent", AUTO = "iterleaf-agent-auto", MODEL = "iterleaf-agent-model", APPLIED = "iterleaf-agent-applied", DEV = "iterleaf-agent-dev";
 const HOLD_MS = 6 * 3600_000; // '나중에'는 이만큼 뒤에 다시 확인한다
 type Sent = Record<string, { at: number; held?: boolean }>;
-type Applied = { event_id: string; at?: number; prevAt?: number; prevDue?: Record<string, string | undefined>; text: string; model?: string; subjectId?: string; kind: "plan" | "review" };
+type Applied = { event_id: string; at?: number; prevAt?: number; prevDue?: Record<string, string | undefined>; text: string; model?: string; subjectId?: string; kind: "plan" | "review" | "test" };
 const readSent = (): Sent => { try { const v = JSON.parse(localStorage.getItem(SENT) ?? "{}"); return Array.isArray(v) ? Object.fromEntries(v.map((id: string) => [id, { at: 0 }])) : v; } catch { return {}; } };
 const writeSent = (s: Sent) => localStorage.setItem(SENT, JSON.stringify(s));
 const readApplied = (): Applied | null => { try { return JSON.parse(localStorage.getItem(APPLIED) ?? "null"); } catch { return null; } };
-const STEP: Record<string, string> = { get_schedule: "일정 확인", get_learner_profile: "나에 대해 확인", get_materials: "자료 목록", read_material: "자료 읽기", get_wrong_answers: "오답 노트 읽기", get_study_log: "공부 기록 읽기", submit_priorities: "전략 세우기", propose_review: "복습 고르기", decide_no_action: "알릴지 판단", apply_plan: "제안 준비" };
-const ACTION: Record<string, [string, string]> = { high: ["먼저", "#2f7d57"], medium: ["유지", "#4f6fae"], low: ["유지", "#4f6fae"], skip: ["이번 시험에서 생략", "#b3452f"] };
+const STEP: Record<string, string> = { get_schedule: "학습 일정 확인", get_learner_profile: "학습 특성 확인", get_materials: "학습 자료 확인", read_material: "자료 본문 확인", get_wrong_answers: "오답 확인", get_study_log: "공부 기록 확인", submit_priorities: "학습 우선순위 정하기", propose_review: "복습할 문제 고르기", propose_test: "점검할 단원 고르기", decide_no_action: "제안 여부 판단", apply_plan: "반영 준비" };
+const ACTION: Record<string, [string, string]> = { high: ["우선", "#2f7d57"], medium: ["유지", "#4f6fae"], low: ["유지", "#4f6fae"], skip: ["계획에서 제외", "#b3452f"] };
 export const OUTCOME: Record<string, string> = {
-  applied: "제안을 적용했어요", silent: "조용히 넘겼어요", silent_agent: "확인했지만 알리지 않았어요", held: "나중에 보기로 했어요", rejected: "제안을 수정하지 못했어요",
-  error: "끝까지 처리하지 못했어요", no_action: "바꿀 것이 없었어요", failed_validation: "제안을 만들지 못했어요", reverted: "되돌렸어요", superseded: "다른 일정으로 바뀌었어요", apply_failed: "앱에 반영하지 못했어요",
+  applied: "제안을 반영했어요", silent: "따로 안내할 내용이 없었어요", silent_agent: "확인 결과, 별도 제안은 하지 않았어요", held: "나중에 보기로 했어요", rejected: "수정안을 만들지 못했어요",
+  error: "확인 중 문제가 발생했어요", no_action: "변경할 내용이 없었어요", failed_validation: "조건에 맞는 제안을 만들지 못했어요", reverted: "되돌렸어요", superseded: "이후 일정이 변경됐어요", apply_failed: "제안을 반영하지 못했어요",
 };
-const SCOPE: Record<string, string> = { exam: "이번 시험만", subject: "이 과목에", always: "항상" };
+const SCOPE: Record<string, string> = { exam: "이번 시험까지", subject: "이 과목에서 계속", always: "항상" };
 /** 시트는 문서 맨 위에 띄운다(카드의 등장 애니메이션 안에 있으면 화면을 덮지 못하고 다른 내용 아래로 깔린다) */
 const Float = ({ children }: { children: ReactNode }) => (typeof document === "undefined" ? null : createPortal(children, document.body));
 const devOn = () => typeof window !== "undefined" && localStorage.getItem(DEV) === "1";
@@ -56,12 +56,12 @@ function Evidence({ items }: { items: { ref: string; label: string }[] }) {
     <div>
       <div className="flex flex-wrap gap-1.5">
         {items.map((r) => (
-          <button key={r.ref} onClick={() => show(r.ref)} title={devOn() ? r.ref : undefined} className={`max-w-full truncate rounded-lg px-2 py-0.5 text-[12px] transition-colors ${open?.ref === r.ref ? "bg-accent-soft text-accent-strong" : "bg-paper text-neutral-600 shadow-soft hover:text-neutral-900"}`}>{r.label}</button>
+          <button key={r.ref} onClick={() => show(r.ref)} title={devOn() ? r.ref : undefined} className={`max-w-full truncate rounded-lg px-2 py-0.5 text-[12px] transition-colors ${open?.ref === r.ref ? "bg-accent-soft text-accent-strong" : "bg-paper text-neutral-600 shadow-soft hover:text-neutral-900"}`}>{polishText(r.label)}</button>
         ))}
       </div>
       {open && (
         <div className="animate-fade mt-2 rounded-xl bg-paper px-3 py-2 text-[13px] shadow-soft">
-          <p className="text-[12px] font-semibold text-neutral-500">{open.kind} · {open.title}</p>
+          <p className="text-[12px] font-semibold text-neutral-500">{polishText(open.kind + " · ")}{polishText(open.title)}</p>
           <p className="mt-0.5 max-h-40 overflow-auto whitespace-pre-wrap text-neutral-800">{open.text}</p>
         </div>
       )}
@@ -138,7 +138,7 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
           return;
         }
       } catch (e) {
-        if ((e as { status?: number }).status === 404) { setRunId(null); setRun(null); setErr("Agent가 다시 시작돼 진행 중이던 확인이 사라졌어요."); return; }
+        if ((e as { status?: number }).status === 404) { setRunId(null); setRun(null); setErr("Agent가 다시 시작되면서 진행 중이던 작업이 중단됐어요."); return; }
       }
       if (!stop) setTimeout(tick, 1000);
     };
@@ -156,7 +156,7 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
     const w = window as unknown as Record<string, unknown>;
     w.__iterleafSnapshot = () => snapshot(schedule, today);
     w.__iterleafTraits = () => learnerTraits(schedule, today);
-    w.__iterleafLoadDemo = (variant: "base" | "relaxed") => { localStorage.setItem(AUTO, "off"); loadDemo(today, variant); };
+    w.__iterleafLoadDemo = (variant: "base" | "relaxed" | "check") => { localStorage.setItem(AUTO, "off"); loadDemo(today, variant); };
   }, [schedule, today]);
 
   const confirmFor = useRef<{ runId: string; ok: boolean; result: Record<string, unknown> } | null>(null); // 앱 반영 결과를 실행이 끝난 뒤 기록에 붙인다
@@ -196,7 +196,7 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
         await agentApi(`runs/${run.id}/decision`, { decision: "later" });
         await agentApi("forget", { event_id: run.event_id, text: eventText, model: run.model, subjectId: p.subject_id, reason: "stale" }).catch(() => undefined); // 서버의 '나중에' 표시를 풀어야 바로 다시 확인된다
         const s = readSent(); for (const id of [run.event_id, ...relOf(run.id)]) delete s[id]; writeSent(s); setSent(s);
-        setErr("제안을 받은 뒤 공부 기록이나 일정이 바뀌어서 적용하지 않았어요. 바뀐 상태로 다시 확인할게요.");
+        setErr("제안을 받은 뒤 공부 기록이나 일정이 달라져 변경안을 적용하지 않았어요. 현재 학습 상황을 다시 확인할게요.");
         return;
       }
       if (decision === "revise" && text && (remember || protect.length)) {
@@ -230,7 +230,7 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
     localStorage.removeItem(APPLIED);
     const reason = savedAt === a.prevAt ? "reverted" : "superseded";
     const s = readSent(); s[a.event_id] = { at: Date.now(), held: true }; writeSent(s); setSent(s);
-    setLast({ result: { outcome: reason } as RunResult, text: a.text });
+    setLast({ result: { outcome: reason } as RunResult, text: a.text, kind: a.kind });
     agentApi("forget", { event_id: a.event_id, text: a.text, model: a.model, subjectId: a.subjectId, reason }).catch(() => undefined);
   }, [savedAt, ready]);
 
@@ -239,7 +239,7 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
     if (!a || a.kind !== "review") return;
     useSide.setState((s) => ({ wrong: s.wrong.map((w) => (w.id in (a.prevDue ?? {}) ? { ...w, due: a.prevDue![w.id] } : w)) }));
     localStorage.removeItem(APPLIED);
-    setLast({ result: { outcome: "reverted" } as RunResult, text: a.text });
+    setLast({ result: { outcome: "reverted" } as RunResult, text: a.text, kind: a.kind });
     agentApi("forget", { event_id: a.event_id, text: a.text, model: a.model, subjectId: a.subjectId, reason: "reverted" }).catch(() => undefined);
   };
 
@@ -259,25 +259,39 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
     return (
       <section className="animate-rise rounded-2xl bg-paper px-5 py-4 shadow-panel">
         <div className="flex flex-wrap items-center gap-2 text-[12.5px] font-semibold text-accent">
-          <Icon name="sparkles" className="h-4 w-4" />Agent가 먼저 확인했어요
+          <Icon name="sparkles" className="h-4 w-4" />Agent 제안
           {sub && <span className="flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px]" style={tint(sub.color)}><Dot color={sub.color} className="h-1.5 w-1.5" />{sub.shortName}</span>}
-          <span className="ml-auto text-[12px] font-normal text-neutral-500">{eventText}</span>
+          <span className="ml-auto text-[12px] font-normal text-neutral-500">{polishText(eventText)}</span>
         </div>
-        <p className="mt-2 text-[15px] leading-relaxed text-neutral-900">{H(p.summary)}</p>
-        {!!p.protected?.length && <p className="mt-1.5 text-[12.5px] text-accent-strong">요청대로 지킨 항목: {p.protected.map((x) => x.title).join(", ")}</p>}
-        {!!p.unplaced?.length && <p className="mt-1 text-[12.5px] text-[#b3452f]">지켜 달라고 한 항목 때문에 {p.unplaced.map((x) => `${x.title} ${fmtH(x.minutes / 60)}`).join(", ")}은 여전히 시간이 모자라요.</p>}
-        {!!p.tradeoffs?.length && <p className="mt-1 text-[12.5px] text-[#b3452f]">중요하게 봤지만 시간이 모자라 줄인 공부: {p.tradeoffs.map((x) => `${x.title} ${fmtH(x.minutes / 60)}`).join(", ")}</p>}
+        {(() => { // 앱의 다른 화면처럼 핵심 한 줄 + 짧은 보조 줄. LLM 요약 문단은 '조정 이유'에 둔다
+          const title = (id: string) => tasks.find((t) => t.id === id)?.title ?? id;
+          const first = (p.priorities ?? []).filter((x) => x.level === "high" && !cutOf(x.task_id)).slice(0, 1).map((x) => title(x.task_id));
+          const [head, subLine] = p.kind === "test" && p.test ? [`${p.test.units.map((u) => u.title).join(" · ")} 문제를 다시 풀어 볼까요?`, `${p.test.count}문항 · 약 ${p.test.minutes}분`]
+            : p.kind === "review" ? [`틀린 문제 ${p.review.length}개를 복습해 보세요`, ""]
+            : [first.length ? `${first.join(", ")}부터 공부해 보세요` : "남은 공부 순서를 바꿔 볼까요?",
+               p.cuts.length ? `줄일 항목과 시간: ${p.cuts.map((c) => `${title(c.task_id)} ${fmtH(c.minutes / 60)}`).join(", ")}` : "공부 시간을 줄이지 않고 순서만 바꿔요"];
+          return <><p className="mt-2 text-[17px] font-semibold text-neutral-900">{head}</p>{subLine && <p className="mt-0.5 text-[13.5px] text-neutral-600">{subLine}</p>}</>;
+        })()}
+        {!!p.protected?.length && <p className="mt-1.5 text-[12.5px] text-accent-strong">요청에 따라 줄이지 않을 항목: {p.protected.map((x) => x.title).join(", ")}</p>}
+        {!!p.unplaced?.length && <p className="mt-1 text-[12.5px] text-[#b3452f]">아직 시간이 부족한 항목: {p.unplaced.map((x) => `${x.title} ${fmtH(x.minutes / 60)}`).join(", ")}</p>}
+        {!!p.tradeoffs?.length && <p className="mt-1 text-[12.5px] text-[#b3452f]">중요하지만 시간이 부족해 줄일 항목: {p.tradeoffs.map((x) => `${x.title} ${fmtH(x.minutes / 60)}`).join(", ")}</p>}
 
         <div className="mt-3 text-[13px]">
 
-          {p.kind === "review" ? (
+          {p.kind === "test" && p.test ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-neutral-500">점검할 단원</span>
+              {p.test.units.map((u) => <span key={u.task_id} className="rounded-lg bg-surface px-2.5 py-1">{u.title}</span>)}
+              <span className="text-neutral-500">· {p.test.count}문항 · 약 {p.test.minutes}분</span>
+            </div>
+          ) : p.kind === "review" ? (
             <ul className="space-y-1">{p.review.map((r) => <li key={r.ref} className="flex gap-2"><Icon name="refresh" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" /><span>{r.question}</span></li>)}</ul>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {(p.priorities ?? []).map((x) => {
                 const c = cutOf(x.task_id), t = tasks.find((y) => y.id === x.task_id);
                 const whole = c && t && c.minutes >= Math.round(((t.estHours ?? 0) * (1 - t.doneFraction)) * 60) - 1;
-                const [label, color] = c ? (whole || x.level === "skip" ? ACTION.skip : ["일부 줄이기", "#a8741a"]) : ACTION[x.level] ?? [x.level, "#666"];
+                const [label, color] = c ? (whole || x.level === "skip" ? ACTION.skip : ["시간 줄이기", "#a8741a"]) : ACTION[x.level] ?? [x.level, "#666"];
                 return <span key={x.task_id} className="rounded-lg bg-surface px-2.5 py-1" title={H(x.reason)}><b style={{ color }}>{label}</b> {t?.title ?? x.task_id}{c ? ` −${fmtH(c.minutes / 60)}` : ""}</span>;
               })}
             </div>
@@ -285,18 +299,19 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
         </div>
 
         <p className="mt-3 rounded-xl bg-surface px-3.5 py-2 text-[12.5px] text-neutral-600">
-          <b className="text-neutral-800">계획을 바꾸면</b>{" "}
-          {p.kind === "review" ? `이 ${p.review.length}문제가 오늘의 복습에 올라가요. 일정은 그대로예요.`
-            : cutH > 0 ? `남은 공부를 시험 전 공부 시간에 맞춰 다시 배치하고, 이번 시험에서는 ${fmtH(cutH)} 분량을 생략해요. 생략한 공부는 완료한 게 아니라서 준비도는 그대로예요.` : "남은 공부를 이 순서로 다시 배치해요. 생략하는 공부는 없어요."}
+          <b className="text-neutral-800">{p.kind === "test" ? "‘지금 풀기’를 누르면" : "승인하면"}</b>{" "}
+          {p.kind === "test" ? "이전에 풀었던 문제로 학습 점검을 시작해요. 일정은 그대로예요."
+            : p.kind === "review" ? "오늘의 복습 목록에 추가돼요. 일정은 그대로예요."
+            : cutH > 0 ? `일정에 반영돼요. 공부 시간이 ${fmtH(cutH)} 줄지만 기존 학습 진도는 그대로예요.` : "공부 시간을 줄이지 않고 일정에 반영해요."}
         </p>
 
         <div className="mt-3.5 flex flex-wrap items-center gap-2">
-          {p.kind !== "review" && <button className={ui.secondary} onClick={() => setPreview(true)}>변경 내용 확인</button>}
-          <button className={ui.primary} onClick={() => decide("approve")} disabled={deciding}>승인</button>
+          {p.kind === "plan" && <button className={ui.secondary} onClick={() => setPreview(true)}>변경 내용 확인</button>}
+          <button className={ui.primary} onClick={() => decide("approve")} disabled={deciding}>{p.kind === "test" ? "지금 풀기" : "승인"}</button>
           <button className={ui.ghost} onClick={() => setRevise(revise == null ? "" : null)} disabled={run!.revisions >= run!.max_revisions || deciding}>수정 요청</button>
-          <button className={ui.ghost} onClick={() => decide("later")} disabled={deciding}>나중에</button>
+          <button className={ui.ghost} onClick={() => decide("later")} disabled={deciding}>나중에 보기</button>
           <span className="ml-auto flex gap-1">
-            {([["reason", "바꾸는 이유"], ["why", `근거 ${p.evidence_labels.length}`], ...(p.kind === "review" ? [] : [["pri", "항목별 이유"]]), ["brief", "공부 방법"]] as [typeof more, string][]).map(([k, label]) => (
+            {([["reason", "제안 이유"], ["why", `근거 ${p.evidence_labels.length}개`], ...(p.kind !== "plan" ? [] : [["pri", "항목별 설명"]]), ["brief", "공부 방법"]] as [typeof more, string][]).map(([k, label]) => (
               <button key={k} className={`rounded-lg px-2 py-1 text-[12.5px] ${more === k ? "bg-accent-soft text-accent-strong" : "text-neutral-500 hover:bg-neutral-100"}`} onClick={() => setMore(more === k ? null : k)}>{label}</button>
             ))}
           </span>
@@ -304,19 +319,19 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
         {revise != null && (
           <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); if (revise.trim()) decide("revise", revise.trim()); }}>
             <div className="flex gap-2">
-              <input autoFocus className={ui.input} value={revise} onChange={(e) => setRevise(e.target.value)} placeholder="예: 계산 연습은 실수가 많아서 줄이지 말고 다른 걸 줄여 줘" />
+              <input autoFocus className={ui.input} value={revise} onChange={(e) => setRevise(e.target.value)} placeholder="예: 계산 실수가 많으니 계산 연습은 줄이지 말고 다른 공부 시간을 줄여 줘" />
               <button className={ui.primary} disabled={!revise.trim() || deciding}>보내기</button>
             </div>
-            {p.kind !== "review" && (
+            {p.kind === "plan" && (
               <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-neutral-500">줄이지 않을 항목
                 {(p.priorities ?? []).map((x) => { const on = protect.includes(x.task_id); return (
                   <button type="button" key={x.task_id} onClick={() => setProtect(on ? protect.filter((y) => y !== x.task_id) : [...protect, x.task_id])}
                     className={`rounded-lg px-2 py-0.5 ${on ? "bg-accent-soft text-accent-strong" : "bg-surface text-neutral-600"}`}>{tasks.find((t) => t.id === x.task_id)?.title ?? x.task_id}</button>); })}
               </div>
             )}
-            <label className="flex items-center gap-2 text-[12.5px] text-neutral-500">이 요청을 기억할까요?
+            <label className="flex items-center gap-2 text-[12.5px] text-neutral-500">요청을 적용할 범위
               <select className="rounded-lg bg-surface px-2 py-1 text-[12.5px]" value={remember} onChange={(e) => setRemember(e.target.value as typeof remember)}>
-                <option value="">이번 제안에만</option><option value="exam">이번 시험 동안</option><option value="subject">이 과목에서 계속</option><option value="always">항상</option>
+                <option value="">이번 제안만</option><option value="exam">이번 시험까지</option><option value="subject">이 과목에서 계속</option><option value="always">항상</option>
               </select>
             </label>
           </form>
@@ -325,9 +340,10 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
           <div className="animate-fade mt-3 rounded-xl bg-surface px-4 py-3">
             {more === "reason" && (
               <div className="space-y-2.5 text-[13px]">
-                {p.observations.length > 0 && <div><p className="mb-0.5 text-[12px] font-semibold text-neutral-500">지금 계획을 바꾸는 이유</p><ul className="space-y-0.5 text-neutral-800">{p.observations.map((o, i) => <li key={i}>· {H(o)}</li>)}</ul></div>}
-                {p.personalization && <div><p className="mb-0.5 text-[12px] font-semibold text-accent-strong">내 학습 상태를 반영한 이유</p><p className="text-neutral-800">{H(p.personalization)}</p>
-                  {!!p.personal_reads?.length && <p className="mt-1 text-[12px] text-neutral-500">참고한 것: {p.personal_reads.slice(0, 3).map((x) => x.label.replace(/^(기록에서 파악한 특성|기억한 요청) · /, "")).join(" · ")}{p.personal_reads.length > 3 ? ` 외 ${p.personal_reads.length - 3}개` : ""}</p>}</div>}
+                {p.summary && <div><p className="mb-0.5 text-[12px] font-semibold text-neutral-500">제안 내용</p><p className="leading-relaxed text-neutral-800">{H(p.summary)}</p></div>}
+                {p.observations.length > 0 && <div><p className="mb-0.5 text-[12px] font-semibold text-neutral-500">이렇게 제안한 이유</p><ul className="space-y-0.5 text-neutral-800">{p.observations.map((o, i) => <li key={i}>· {H(o)}</li>)}</ul></div>}
+                {p.personalization && <div><p className="mb-0.5 text-[12px] font-semibold text-accent-strong">나에게 맞춘 제안</p><p className="text-neutral-800">{H(p.personalization)}</p>
+                  {!!p.personal_reads?.length && <p className="mt-1 text-[12px] text-neutral-500">참고한 정보: {p.personal_reads.slice(0, 3).map((x) => polishText(x.label.replace(/^(기록에서 파악한 특성|기억한 요청) · /, ""))).join(" · ")}{p.personal_reads.length > 3 ? ` 외 ${p.personal_reads.length - 3}개` : ""}</p>}</div>}
               </div>
             )}
             {more === "why" && <Evidence items={p.evidence_labels} />}
@@ -340,7 +356,7 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
           </div>
         )}
         {err && <p className="mt-2 text-[12.5px] text-[#b3452f]">{err}</p>}
-        {preview && <Float><ChangesSheet c={{ label: "Agent 제안: 바뀌는 일정", before: schedule, after: { ...schedule, days: proposedDays(p, tasks) } as unknown as Schedule, tasksBefore: tasks,
+        {preview && <Float><ChangesSheet c={{ label: "일정 변경안", before: schedule, after: { ...schedule, days: proposedDays(p, tasks) } as unknown as Schedule, tasksBefore: tasks,
           tasksAfter: tasks.map((t) => { const c = cutOf(t.id), ex = subjectOf(t.subjectId)?.examDate; return c && ex ? { ...t, excluded: { hours: (t.excluded?.examDate === ex ? t.excluded.hours : 0) + c.minutes / 60, examDate: ex, reason: p.priorities?.find((x) => x.task_id === t.id)?.reason } } : t; }) }}
           subjects={subjects} onClose={() => setPreview(false)} /></Float>}
         {sheetEl}
@@ -354,7 +370,7 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
     return (
       <section className="animate-rise flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-4 py-3 text-[13.5px]">
         <Icon name="sparkles" className="h-4 w-4 shrink-0 text-accent" />
-        <p className="min-w-0 flex-1"><span className="font-semibold">Agent가 확인하고 있어요</span><span className="text-neutral-500"> · {eventText}</span></p>
+        <p className="min-w-0 flex-1"><span className="font-semibold">학습 상황을 확인하고 있어요</span><span className="text-neutral-500"> · {polishText(eventText)}</span></p>
         <span className="flex flex-wrap gap-1">{[...new Set(steps)].map((s, i, a) => <span key={s} className={`rounded-full px-2 py-0.5 text-[12px] ${i === a.length - 1 ? "bg-accent-soft text-accent-strong" : "bg-paper text-neutral-500"}`}>{s}</span>)}</span>
         {sheetEl}
       </section>
@@ -365,18 +381,18 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
   if (last) {
     const o = last.result.outcome;
     const quiet = o === "silent" || o === "silent_agent";
-    const detail = o === "applied" ? (last.kind === "review" ? "오늘의 복습에 올렸어요." : last.cuts?.length ? `이번 시험에서 생략한 공부: ${last.cuts.map((c) => `${c.title} ${fmtH(c.minutes / 60)}`).join(", ")}` : "")
+    const detail = o === "applied" ? (last.kind === "review" ? "오늘의 복습 목록에 추가했어요." : last.kind === "test" ? "질문 창에서 맞춤 학습 점검을 시작할 수 있어요." : last.cuts?.length ? `이번 시험을 위해 줄인 공부 시간: ${last.cuts.map((c) => `${c.title} ${fmtH(c.minutes / 60)}`).join(", ")}` : "")
       : o === "silent_agent" ? last.result.silence?.reason ?? "" : o === "silent" ? last.result.gate?.reason ?? ""
-      : o === "reverted" ? "Agent 제안 전 상태로 돌아갔어요. 같은 상황은 나중에 다시 확인할게요." : o === "superseded" ? "Agent 제안 뒤에 일정이 다시 짜였어요."
+      : o === "reverted" ? "제안을 반영하기 전 상태로 돌아갔어요. 이 상황은 나중에 다시 확인할게요." : o === "superseded" ? "제안을 반영한 뒤 일정이 다시 변경됐어요."
       : o === "apply_failed" ? `일정은 그대로예요. ${last.result.error ?? ""}` : o === "held" ? "일정은 그대로예요. 6시간 뒤에 다시 확인할게요."
-      : o === "rejected" ? "요청을 반영한 새 제안을 만들지 못해 일정은 그대로예요." : o === "error" ? (/429|rate.?limit|budget|guard|cap reached|한도|막혀/i.test(last.result.error ?? "") ? "모델 사용 한도에 걸려 멈췄어요. 일정은 그대로예요. 한도가 풀린 뒤 다시 확인을 눌러 주세요." : "일정은 그대로예요. 다시 확인을 누르면 한 번 더 살펴볼게요.") : last.result.error ?? "";
+      : o === "rejected" ? "요청에 맞는 수정안을 만들지 못했어요. 일정은 그대로예요." : o === "error" ? (/429|rate.?limit|budget|guard|cap reached|한도|막혀/i.test(last.result.error ?? "") ? "AI 모델의 사용 한도에 도달했어요. 일정은 그대로예요. 다시 사용할 수 있을 때 ‘다시 확인’을 눌러 주세요." : "일정은 그대로예요. ‘다시 확인’을 누르면 학습 상황을 다시 확인할게요.") : last.result.error ?? "";
     return (
       <section className={`animate-rise flex flex-wrap items-center gap-3 rounded-2xl py-2.5 pl-4 pr-2.5 text-[13.5px] ${quiet ? "text-neutral-500" : "bg-surface"}`}>
         <Icon name={o === "applied" ? "check" : quiet ? "moon" : o === "error" || o === "apply_failed" ? "alert" : "sparkles"} className="h-4 w-4 shrink-0 text-accent" />
-        <p className="min-w-[min(100%,280px)] flex-1"><b className="font-semibold text-neutral-800">{OUTCOME[o] ?? o}</b>{last.text && <span className="text-neutral-500"> · {last.text}</span>}{detail && <span className="block text-[12.5px] text-neutral-500">{detail}</span>}</p>
+        <p className="min-w-[min(100%,280px)] flex-1"><b className="font-semibold text-neutral-800">{outcomeText(o, OUTCOME, last.kind)}</b>{last.text && <span className="text-neutral-500"> · {polishText(last.text)}</span>}{detail && <span className="block text-[12.5px] text-neutral-500">{detail}</span>}</p>
         {o === "applied" && last.kind === "review" && <button className={ui.ghost} onClick={undoReview}>되돌리기</button>}
         {(o === "error" || o === "apply_failed") && retry && <button className={ui.soft} onClick={() => { const s = readSent(); for (const id of retry) delete s[id]; writeSent(s); setSent(s); setRetry(null); setLast(null); }}>다시 확인</button>}
-        <button className={ui.ghost} onClick={() => setSheet(true)}>활동</button>
+        <button className={ui.ghost} onClick={() => setSheet(true)}>활동 기록</button>
         <button className={ui.icon} onClick={() => setLast(null)} aria-label="닫기"><Icon name="x" className="h-4 w-4" /></button>
         {sheetEl}
       </section>
@@ -388,9 +404,9 @@ export function AgentCard({ schedule, today }: { schedule: Schedule; today: stri
     <section className="flex flex-wrap items-center gap-3 rounded-2xl py-1.5 pl-4 pr-2.5 text-[13px] text-neutral-500">
       <Icon name="sparkles" className="h-4 w-4 shrink-0 text-accent" />
       <p className="min-w-0 flex-1">
-        {offline ? "Agent가 꺼져 있어요. 켜 두면 시험·자료·오답 변화를 먼저 확인해 드려요."
-          : pending.length && !auto ? `Agent가 확인할 일이 ${pending.length}개 있어요.`
-          : `Agent가 지켜보고 있어요. 필요할 때만 알려 드려요${cfg?.silent_today ? ` · 오늘 조용히 넘긴 일 ${cfg.silent_today}개` : ""}.`}
+        {offline ? "Agent에 연결할 수 없어요. 연결되면 시험 일정, 새 자료, 오답 등을 확인할 수 있어요."
+          : pending.length && !auto ? `확인할 학습 상황이 ${pending.length}건 있어요.`
+          : `도움이 필요한 학습 상황을 확인해 알려 드려요${cfg?.silent_today ? ` · 오늘 제안하지 않은 상황 ${cfg.silent_today}건` : ""}.`}
         {err && <span className="ml-2 text-[#b3452f]">{err}</span>}
       </p>
       {!offline && pending.length > 0 && !auto && <button className={ui.soft} onClick={() => send(pending[0])}>지금 확인</button>}
@@ -419,17 +435,20 @@ function AgentSheet({ today, cfg, model, setModel, auto, setAuto, busy, onClose,
   useEffect(() => { agentApi<typeof recs>("records").then(setRecs).catch(() => setRecs(null)); loadMem(); }, [busy]);
   const say = (m: string) => { setMsg(m); setTimeout(() => setMsg(""), 2500); };
   const save = async () => {
-    try { await agentApi("profile", { goal, habits: habits.split("\n").map((x) => x.trim()).filter(Boolean) }); reloadCfg(); say("저장했어요. 다음 판단부터 반영돼요."); } catch (e) { say((e as Error).message); }
+    try { await agentApi("profile", { goal, habits: habits.split("\n").map((x) => x.trim()).filter(Boolean) }); reloadCfg(); say("저장했어요. 앞으로 학습 상황을 판단할 때 참고할게요."); } catch (e) { say((e as Error).message); }
   };
   const canDemo = DEMO_MODE || !hasRealData();
-  const demo = async () => {
+  const demo = async (variant: "base" | "check" = "base") => {
     if (!canDemo) return;
     try {
       await agentApi("memory/reset", {});
-      if (DEMO_MODE) await agentApi("profile", { goal: "선형대수 B+ 이상, 경제학원론은 통과", habits: ["계산 문제에서 실수가 잦음", "시험 직전엔 새 내용보다 복습을 선호"] });
+      if (DEMO_MODE) await agentApi("profile", variant === "check" ? { goal: "컴퓨터 그래픽스 A", habits: ["시험 직전엔 문제를 다시 풀며 확인하는 편"] }
+        : { goal: "선형대수 B+ 이상, 경제학원론은 통과", habits: ["계산 문제에서 실수가 잦음", "시험 직전엔 새 내용보다 복습을 선호"] });
     } catch { /* Agent가 꺼져 있어도 데이터는 불러온다 */ }
     localStorage.removeItem(SENT); localStorage.removeItem(APPLIED);
-    loadDemo(today);
+    loadDemo(today, variant);
+    // 데모의 'Ch5 요약'은 PDF 자료다: 파일을 이 Mac의 자료 폴더에 넣어 두면 열 때 가져온다(실패해도 나머지 데모는 그대로)
+    if (variant === "base") await fetch("/demo/ch5-summary.pdf").then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => fetch("/api/data?file=demo-m-la-ch5", { method: "POST", body: b })).catch(() => undefined);
     onClose(); location.reload();
   };
   const shortage = detectEvents(schedule, today).find((e) => e.kind === "exam_shortage");
@@ -441,29 +460,30 @@ function AgentSheet({ today, cfg, model, setModel, auto, setAuto, busy, onClose,
       <div className="space-y-7">
         <section className="grid gap-6 md:grid-cols-2">
           <div>
-            <h3 className={`${ui.h2} mb-2`}>내가 알려 준 것</h3>
-            <label className={ui.label}>목표</label>
+            <h3 className={`${ui.h2} mb-2`}>직접 입력한 학습 정보</h3>
+            <label className={ui.label}>학습 목표</label>
             <input className={ui.input} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="예: 선형대수 B+ 이상, 경제학원론 통과" />
-            <label className={`${ui.label} mt-3`}>공부 습관과 선호 (한 줄에 하나)</label>
-            <textarea className={`${ui.input} h-auto py-2`} rows={3} value={habits} onChange={(e) => setHabits(e.target.value)} placeholder={"예: 계산 문제에서 실수가 잦음\n시험 직전엔 새 내용보다 복습을 선호"} />
+            <label className={`${ui.label} mt-3`}>공부 습관 및 원하는 공부 방식 (한 줄에 하나씩)</label>
+            <textarea className={`${ui.input} h-auto py-2`} rows={3} value={habits} onChange={(e) => setHabits(e.target.value)} placeholder={"예: 계산 문제에서 실수가 잦아요\n시험 직전에는 새 내용보다 복습 위주로 공부해요"} />
             <div className="mt-2 flex items-center gap-2"><button className={ui.primary} onClick={save}>저장</button><span className="text-[12.5px] text-neutral-500">{msg}</span></div>
-            <label className="mt-4 flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="accent-[#6253dc]" />새로 생긴 일을 자동으로 확인 (앱을 열어 둔 동안)</label>
+            <label className="mt-4 flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="accent-[#6253dc]" />앱을 사용하는 동안 학습 상황 자동 확인</label>
           </div>
           <div>
-            <h3 className={`${ui.h2} mb-2`}>Agent가 기록에서 파악한 나</h3>
+            <h3 className={`${ui.h2} mb-2`}>학습 기록으로 파악한 특성</h3>
             <ul className="space-y-1.5 text-[13px]">
               {traits.map((t) => (
                 <li key={t.key} className={t.known ? "" : "text-neutral-400"}>
-                  <span>{t.text}</span><span className="block text-[12px] text-neutral-400">{t.evidence}</span>
+                  {t.basis === "inference" && <span className="mr-1.5 rounded bg-surface px-1.5 py-0.5 text-[11px] text-neutral-500">기록을 바탕으로 추정</span>}
+                  <span>{polishText(t.text)}</span><span className="block text-[12px] text-neutral-400">{t.evidence}</span>
                 </li>
               ))}
             </ul>
-            <h3 className={`${ui.h2} mb-2 mt-5`}>기억하고 있는 요청</h3>
-            {!mem.length && <p className="text-[13px] text-neutral-400">아직 없어요. 수정 요청을 보낼 때 기억할지 고를 수 있어요.</p>}
+            <h3 className={`${ui.h2} mb-2 mt-5`}>저장된 요청</h3>
+            {!mem.length && <p className="text-[13px] text-neutral-400">저장된 요청이 없어요. 수정 요청을 보낼 때 적용할 범위를 선택할 수 있어요.</p>}
             <ul className="space-y-1">
               {mem.map((m) => (
                 <li key={m.id} className="flex items-center gap-2 text-[13px]">
-                  <span className="min-w-0 flex-1">{m.text}<span className="ml-1.5 text-[12px] text-neutral-400">{SCOPE[m.scope]}{m.subjectId ? ` · ${name(m.subjectId) ?? ""}` : ""}{m.protect?.length ? ` · 지키는 항목: ${m.protect.map((id) => tasksAll.find((t) => t.id === id)?.title ?? id).join(", ")}` : ""}</span></span>
+                  <span className="min-w-0 flex-1">{m.text}<span className="ml-1.5 text-[12px] text-neutral-400">{SCOPE[m.scope]}{m.subjectId ? ` · ${name(m.subjectId) ?? ""}` : ""}{m.protect?.length ? ` · 줄이지 않을 항목: ${m.protect.map((id) => tasksAll.find((t) => t.id === id)?.title ?? id).join(", ")}` : ""}</span></span>
                   <button className={ui.icon} aria-label="삭제" onClick={async () => { await agentApi("memory/delete", { id: m.id }); loadMem(); }}><Icon name="trash" className="h-3.5 w-3.5" /></button>
                 </li>
               ))}
@@ -478,7 +498,7 @@ function AgentSheet({ today, cfg, model, setModel, auto, setAuto, busy, onClose,
           const latest = [...new Map(briefs.map((r) => [r.subjectId ?? r.event, r])).values()].slice(0, 3);
           return latest.length ? (
             <section>
-              <h3 className={`${ui.h2} mb-2`}>준비해 둔 공부 방법</h3>
+              <h3 className={`${ui.h2} mb-2`}>추천한 공부 방법</h3>
               <div className="space-y-2">
                 {latest.map((r) => (
                   <details key={r.file} className="rounded-xl bg-surface px-4 py-2.5">
@@ -492,15 +512,15 @@ function AgentSheet({ today, cfg, model, setModel, auto, setAuto, busy, onClose,
         })()}
 
         <section>
-          <h3 className={`${ui.h2} mb-2`}>최근 Agent 활동</h3>
-          {!activity.length && <p className="text-[13px] text-neutral-400">아직 활동이 없어요.</p>}
+          <h3 className={`${ui.h2} mb-2`}>최근 Agent 활동 기록</h3>
+          {!activity.length && <p className="text-[13px] text-neutral-400">아직 활동 기록이 없어요.</p>}
           <ul className="divide-y divide-neutral-100">
             {activity.slice(0, dev ? 50 : 12).map((r) => (
               <li key={r.file}>
                 <button className="grid w-full grid-cols-[76px_minmax(0,1fr)_minmax(0,190px)] items-center gap-3 py-2 text-left text-[13px] hover:bg-neutral-50" onClick={async () => setDetail(await agentApi(`record?file=${encodeURIComponent(r.file)}`))}>
                   <span className="text-neutral-400 tabular-nums">{r.ts.slice(5, 16).replace("T", " ").replace("-", "/")}</span>
-                  <span className="truncate">{r.text ?? r.event}</span>
-                  <span className={`truncate ${r.outcome.startsWith("silent") ? "text-neutral-400" : "font-medium"}`}>{OUTCOME[r.outcome] ?? r.outcome}{dev && <span className="ml-1 text-[11.5px] font-normal text-neutral-400">{{ dev: "개발", v1: "옛 구조" }[r.purpose] ?? "제출"} · {r.tokens.toLocaleString()}</span>}</span>
+                  <span className="truncate">{polishText(r.text ?? r.event)}</span>
+                  <span className={`truncate ${r.outcome.startsWith("silent") ? "text-neutral-400" : "font-medium"}`}>{outcomeText(r.outcome, OUTCOME, r.proposal)}{dev && <span className="ml-1 text-[11.5px] font-normal text-neutral-400">{{ dev: "개발", v1: "초기 버전" }[r.purpose] ?? "제출"} · {r.tokens.toLocaleString()}</span>}</span>
                 </button>
               </li>
             ))}
@@ -512,23 +532,24 @@ function AgentSheet({ today, cfg, model, setModel, auto, setAuto, busy, onClose,
           {dev && (
             <div className="mt-3 grid gap-4 md:grid-cols-2">
               <div>
-                <label className={ui.label}>판단 모델</label>
+                <label className={ui.label}>Agent 모델</label>
                 <select className={ui.input} value={model} onChange={(e) => setModel(e.target.value)}>
                   {(cfg?.models ?? []).map((m) => <option key={m.id} value={m.id} disabled={m.label.includes("막힘")}>{m.label}</option>)}
                 </select>
-                {recs && <p className="mt-1.5 text-[12px] text-neutral-400">Groq 호출 최근 24시간 {recs.groq_calls_24h}/{recs.daily_cap}. 대본 모델은 배선 점검용이며 판단 결과가 아니에요.</p>}
+                {recs && <p className="mt-1.5 text-[12px] text-neutral-400">최근 24시간 Groq 호출: {recs.groq_calls_24h}/{recs.daily_cap}회. 대본 모델은 기능 확인용이며 실제 AI 판단은 하지 않아요.</p>}
               </div>
               <div>
-                <label className={ui.label}>시연 {DEMO_MODE ? "(분리된 시연 데이터)" : ""}</label>
+                <label className={ui.label}>시연 {DEMO_MODE ? "(실제 학습 데이터와 분리)" : ""}</label>
                 <div className="flex flex-wrap gap-2">
-                  <button className={ui.secondary} onClick={demo} disabled={busy || !canDemo} title={canDemo ? "" : "실제 데이터가 있어요"}>데모 데이터 불러오기</button>
+                  <button className={ui.secondary} onClick={() => demo()} disabled={busy || !canDemo} title={canDemo ? "" : "실제 학습 데이터가 있어 시연 데이터를 불러올 수 없어요"}>데모 데이터 불러오기</button>
+                  <button className={ui.secondary} onClick={() => demo("check")} disabled={busy || !canDemo} title="학습 진도는 100%지만 단원별 정답률에 차이가 있는 사례">점검 시연 데이터 불러오기</button>
                   {DEMO_MATERIALS.map((d) => (
                     <button key={d.id} className={ui.secondary} disabled={busy || !canDemo || materials.some((m) => m.id === d.id)} onClick={() => { addMaterial({ ...d.m, addedAt: new Date().toISOString() }); onClose(); }}>{d.label}</button>
                   ))}
-                  {shortage && <button className={ui.secondary} disabled={busy} onClick={() => { resend(shortage); onClose(); }}>같은 부족 알림 다시 보내기</button>}
+                  {shortage && <button className={ui.secondary} disabled={busy} onClick={() => { resend(shortage); onClose(); }}>같은 시간 부족 상황 다시 보내기</button>}
                   <button className={ui.secondary} disabled={busy} onClick={() => { resend({ id: `chatter-${Date.now()}`, kind: "chatter", text: "학생식당 이번 주 메뉴가 공지되었어요." }); onClose(); }}>관련 없는 알림 보내기</button>
                 </div>
-                {!canDemo && <p className="mt-1.5 text-[12px] text-neutral-400">실제 공부 데이터가 있어서 시연 데이터를 불러오지 않아요. 시연은 <code>npm run demo</code>(따로 분리된 앱)에서 해 주세요.</p>}
+                {!canDemo && <p className="mt-1.5 text-[12px] text-neutral-400">실제 학습 데이터가 있어 시연 데이터를 불러올 수 없어요. 시연하려면 <code>npm run demo</code>로 별도 환경을 실행해 주세요.</p>}
               </div>
             </div>
           )}
@@ -545,24 +566,24 @@ function RecordDetail({ r, dev, onClose }: { r: Record<string, unknown>; dev: bo
   const row = (k: string, v: string) => <div className="grid grid-cols-[110px_1fr] gap-3 py-1.5"><span className="text-neutral-500">{k}</span><span className="break-words">{v}</span></div>;
   const silence = ((r.tool_calls as { name: string; args: { reason?: string } }[]) ?? []).find((c) => c.name === "decide_no_action")?.args.reason;
   return (
-    <Sheet wide title="Agent 활동" onClose={onClose}>
+    <Sheet wide title="Agent 활동 상세" onClose={onClose}>
       <div className="divide-y divide-neutral-100 text-[13px]">
-        {row("상황", String((r.event as { text?: string }).text ?? ""))}
-        {row("결과", OUTCOME[String(r.outcome)] ?? String(r.outcome))}
+        {row("상황", polishText(String((r.event as { text?: string }).text ?? "")))}
+        {row("결과", outcomeText(String(r.outcome), OUTCOME, proposalKind(((r.tool_calls as { name: string }[]) ?? []).map((c) => c.name))))}
         {typeof r.summary === "string" && row("Agent의 제안", r.summary)}
-        {silence && row("알리지 않은 이유", silence)}
+        {silence && row("제안하지 않은 이유", silence)}
         {!r.gate || (r.gate as { act: boolean }).act ? null : row("판단", (r.gate as { reason: string }).reason)}
-        {calls.length > 0 && row("확인한 것", [...new Set(calls)].join(" → "))}
+        {calls.length > 0 && row("수행한 작업", [...new Set(calls)].join(" → "))}
       </div>
       {dev && (
         <details className="mt-4" open>
-          <summary className="cursor-pointer text-[13px] font-semibold">상세 기술 기록</summary>
+          <summary className="cursor-pointer text-[13px] font-semibold">개발자용 상세 기록</summary>
           <div className="mt-2 divide-y divide-neutral-100 text-[12.5px]">
-            {row("모델", `${r.model || "-"} (${{ dev: "개발용", v1: "옛 구조 실행" }[String(r.purpose)] ?? "제출용"})`)}
-            {row("적용 / 마무리", `${r.applied ? "적용됨" : "적용 안 됨"} / ${r.final_response_ok === false ? "실패" : "정상"}`)}
-            {row("읽은 근거", ((r.reads as string[]) ?? []).join(", ") || "-")}
-            {row("인용한 근거", ((r.evidence as string[]) ?? []).join(", ") || "-")}
-            {u && row("사용량", `LLM ${u.llm_calls}회 · 입력 ${u.input_tokens.toLocaleString()} · 출력 ${u.output_tokens.toLocaleString()} 토큰`)}
+            {row("모델", `${r.model || "-"} (${{ dev: "개발용", v1: "초기 버전" }[String(r.purpose)] ?? "제출용"})`)}
+            {row("앱 반영 / 최종 응답", `${r.applied ? "반영됨" : "반영 안 됨"} / ${r.final_response_ok === false ? "실패" : "정상"}`)}
+            {row("조회한 정보", ((r.reads as string[]) ?? []).join(", ") || "-")}
+            {row("제안에 사용한 근거", ((r.evidence as string[]) ?? []).join(", ") || "-")}
+            {u && row("사용량", `LLM 호출 ${u.llm_calls}회 · 입력 ${u.input_tokens.toLocaleString()}토큰 · 출력 ${u.output_tokens.toLocaleString()}토큰`)}
             {typeof r.error === "string" && row("오류", r.error)}
           </div>
           <pre className="mt-2 max-h-[320px] overflow-auto whitespace-pre-wrap rounded-xl bg-surface p-3 text-[11.5px]">{JSON.stringify(r.trace, null, 1)}</pre>

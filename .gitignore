@@ -42,6 +42,8 @@ next-env.d.ts
 
 # 강의자료·정리본은 브라우저 IndexedDB에만 둔다. 실수로 넣지 않게 막아 둔다.
 *.pdf
+# 예외: 데모용 가상 자료(개인 자료 아님). 데모 데이터의 PDF 뷰어·긁어서 물어보기 시연에 쓴다
+!public/demo/ch5-summary.pdf
 public/materials/
 
 # 공유용 단일 HTML (빌드 결과)
@@ -86,3 +88,8 @@ agent/runs/*
 # 설명서 PDF 빌드 중간 파일(로컬 절대 경로 포함)
 docs/submission/build/description.html
 !docs/submission/설명서.pdf
+
+# 실제 학습 데이터 사본과 그 실행 결과(로컬 전용, 절대 올리지 않음)
+agent/data/real-private/
+agent/eval/real-private/
+agent/runs/real-private/

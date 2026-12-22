@@ -6,7 +6,7 @@ import { nextReview } from "./review";
 
 // 오른쪽 패널: 자료 보기 · 질문하기. 대화 글은 과목별로 이 브라우저에 남긴다(이미지는 저장하지 않음).
 export type QuizQ = { q: string; choices: string[]; answer: number; why: string; page?: number; source?: string; picked?: number; hint?: string }; // hint: 정답 없이 떠올릴 개념·공식
-export type ChatMsg = { role: "user" | "assistant"; text: string; images?: number; at: string; quiz?: QuizQ[]; mock?: { startedAt: number; endedAt?: number }; sheet?: boolean };
+export type ChatMsg = { role: "user" | "assistant"; text: string; images?: number; at: string; quiz?: QuizQ[]; mock?: { startedAt: number; endedAt?: number }; sheet?: boolean; check?: { units: string[] } }; // check: Agent가 준비한 맞춤 학습 점검
 export type Memo = { id: string; subjectId: string; materialId: string; page: number; text: string; at: string };
 export type Wrong = QuizQ & { id: string; subjectId: string; at: string; box?: number; due?: string }; // box·due: 간격 반복 (없으면 오늘 복습)
 export type Retro = { subjectId: string; feel: number; note: string; planned: number; actual: number; at: string };
