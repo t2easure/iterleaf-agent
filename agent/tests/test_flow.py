@@ -120,9 +120,9 @@ def test_learner_profile_separates_sources_and_scopes_memory():
     s["past"] = [{"subjectId": "linalg", "response": "되돌림", "situation": "부족"}]
     T.save(s); T.clear_reads()
     p = json.loads(T.get_learner_profile.invoke({"subject_id": "linalg"}))
-    assert p["soft_preferences"]["habits"] and [o["ref"] for o in p["inferred_traits"]] == ["trait:speed-linalg"]
-    assert {m["ref"] for m in p["explicit_requests"]} == {"memory:m1", "memory:m3"} and p["past_responses"][0]["response"] == "되돌림"
-    assert {"profile", "trait:speed-linalg", "memory:m1"} <= set(T.read_state()["refs"])  # 개인화 근거도 인용 가능
+    assert [o["ref"] for o in p["inferred_traits"]] == ["trait:speed-linalg"] and p["past_responses"][0]["response"] == "되돌림"
+    refs = set(T.read_state()["refs"])
+    assert {"profile", "trait:speed-linalg", "memory:m1", "memory:m3"} <= refs and "memory:m2" not in refs  # 개인화 근거도 인용 가능(지난 시험 요청은 제외)
     assert T.resolve_ref(T.load(), "trait:speed-linalg")["text"] == "기록 4건"
 
 
@@ -303,7 +303,8 @@ def test_profile_tool_separates_kinds():
     s["traits"] = [{"key": "t1", "subjectId": "linalg", "text": "느림", "evidence": "기록 3건"}]
     T.save(s); T.clear_reads()
     p = json.loads(T.get_learner_profile.invoke({"subject_id": "linalg"}))
-    assert p["explicit_requests"][0]["protected_tasks"] == ["행렬식 계산 연습"] and p["soft_preferences"]["habits"] and p["inferred_traits"][0]["ref"] == "trait:t1"
+    assert p["inferred_traits"][0]["ref"] == "trait:t1" and "explicit_requests" not in p  # 저장된 요청·습관은 Memory로 간다
+    assert "Protected tasks, never cut by code: 행렬식 계산 연습" in T.memory_markdown(T.load(), "linalg")[0]
 
 
 def test_intervention_needs_why_now_and_new_material_read(tmp_path, monkeypatch):
@@ -374,8 +375,8 @@ def test_info_level_controls_what_agent_sees(monkeypatch):
     assert "dailyCapacity" in T.get_schedule.invoke({}) or T.get_schedule.invoke({})
 
 
-def test_unit_status_and_guide_only_in_condition_c(monkeypatch):
-    from iterleaf_agent.agent import system_prompt
+def test_unit_status_and_its_skill_only_in_condition_c(monkeypatch):
+    ev = {"kind": "exam_shortage", "subjectId": "linalg"}
     s = T.load()
     s["unit_status"] = {"linalg": {"units": [{"task_id": "la-1", "title": "Ch4", "kind": "study", "progress": 100, "est_hours": 2, "spent_hours": None,
                                               "quiz_answered": 3, "quiz_correct": 1, "accuracy": 33, "judged": False, "open_wrong": 0}],
@@ -384,10 +385,10 @@ def test_unit_status_and_guide_only_in_condition_c(monkeypatch):
     monkeypatch.setenv("ITERLEAF_INFO_LEVEL", "C")
     u = json.loads(T.get_learner_profile.invoke({"subject_id": "linalg"}))["unit_status"]["units"][0]
     assert u["spent_hours"] == "공부 기록 없음" and "판단 유보" in u["quiz"]
-    assert "Progress shows how much was studied" in system_prompt()
+    assert "unit-progress-vs-accuracy" in T.event_skills(T.load(), ev)
     monkeypatch.setenv("ITERLEAF_INFO_LEVEL", "B")
     assert "unit_status" not in json.loads(T.get_learner_profile.invoke({"subject_id": "linalg"}))
-    assert "Progress shows how much was studied" not in system_prompt()
+    assert "unit-progress-vs-accuracy" not in T.event_skills(T.load(), ev)
 
 
 def test_propose_test_needs_units_and_keeps_plan(monkeypatch):

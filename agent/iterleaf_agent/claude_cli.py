@@ -69,7 +69,8 @@ class ClaudeCLIChat(BaseChatModel):
         tools = "\n".join(f"* {t['name']}: {t.get('description', '')}\n  arguments schema: {json.dumps(t.get('parameters', {}), ensure_ascii=False)}" for t in self.tool_specs)
         env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}  # 구독 인증만 사용
         cmd = ["claude", "-p", "--model", self.model, "--tools", "", "--no-session-persistence", "--setting-sources", "",
-               "--disable-slash-commands", "--max-turns", "3", "--strict-mcp-config", "--system-prompt", system + "\n\n" + PROTOCOL + "\nVIRTUAL ACTIONS:\n" + tools,
+               "--disable-slash-commands", "--max-turns", "6",  # 형식에 맞는 출력을 다시 내는 내부 턴 여유(3이면 가끔 error_max_turns로 끝났다)
+               "--strict-mcp-config", "--system-prompt", system + "\n\n" + PROTOCOL + "\nVIRTUAL ACTIONS:\n" + tools,
                "--output-format", "json", "--json-schema", json.dumps(schema)]
         p = subprocess.run(cmd, input=convo, capture_output=True, text=True, timeout=self.timeout, env=env, cwd=tempfile.gettempdir())
         try:
@@ -77,7 +78,7 @@ class ClaudeCLIChat(BaseChatModel):
         except json.JSONDecodeError:
             raise RuntimeError(f"claude CLI failed (exit {p.returncode}): {(p.stderr or p.stdout)[:300]}")
         if p.returncode != 0 or r.get("is_error"):
-            raise RuntimeError(f"claude CLI error: {str(r.get('result'))[:300]}")
+            raise RuntimeError(f"claude CLI error: {str(r.get('result') or r.get('subtype'))[:300]}")  # 결과 없이 끝나면 종료 사유를 남긴다
         out = r.get("structured_output") or json.loads(r["result"])
         calls = [{"name": c["name"], "args": c.get("arguments", {}), "id": "call_" + uuid.uuid4().hex[:8], "type": "tool_call"} for c in out["tool_calls"]]
         u = r.get("usage", {})

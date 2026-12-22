@@ -202,15 +202,16 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
     if not act:
         rec["outcome"] = "silent"
     else:
-        from .agent import build_agent, system_prompt
-        rec["system_prompt_sha"] = hashlib.sha1(system_prompt().encode()).hexdigest()[:8]  # 조건에 따라 실제로 쓴 지침
+        from .agent import build_agent, run_input, skills_used, system_prompt
+        rec["system_prompt_sha"] = hashlib.sha1(system_prompt().encode()).hexdigest()[:8]  # 실제로 쓴 지침
         T.clear_reads()
         agent = build_agent(model)
+        revise = {"pinned_skills": ["revision-request"]}  # 수정 요청으로 재개할 때만 그 절차 Skill을 넣는다
         cap = CallCap(event_id, count_daily=model_name.startswith("groq:"), max_input=MAX_INPUT_BY_PROVIDER.get(model_name.split(":")[0], 12000))  # Groq 외 제공자는 분당 8,000 제한이 없다
         cfg = {"configurable": {"thread_id": f"{event_id}-{time.time()}"}, "callbacks": [cap] + ([Progress(on_step)] if on_step else []), "recursion_limit": 60}
         msgs: list = []
         try:
-            result = agent.invoke({"messages": [{"role": "user", "content": E.prompt(s, ev)}]}, cfg)
+            result = agent.invoke(run_input(s, ev, E.prompt(s, ev)), cfg)
             todo = list(decisions)
             while True:
                 if not result.get("__interrupt__"):
@@ -242,7 +243,7 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
                         (T.data_dir() / "draft.json").unlink(missing_ok=True)
                         with T._LOCK:
                             rs0 = T.read_state(); rs0["invalid"] = 0; T._write_reads(rs0)
-                        result = agent.invoke({"messages": [{"role": "user", "content": "수정 요청: " + d[7:]}]}, cfg)
+                        result = agent.invoke({"messages": [{"role": "user", "content": "수정 요청: " + d[7:]}], **revise}, cfg)
                         continue
                     break  # 나중에
                 args = result["__interrupt__"][0].value["action_requests"][0]["args"]
@@ -265,7 +266,9 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
                 if d.startswith("revise:"):  # 수정 요청 뒤에는 재제출 상한을 새로 센다
                     with T._LOCK:
                         rs0 = T.read_state(); rs0["invalid"] = 0; T._write_reads(rs0)
-                result = agent.invoke(Command(resume={"decisions": [parse(d)]}), cfg)
+                elif d != "approve":
+                    break  # 나중에: 재개하지 않는다. 거절 뒤 모델이 마무리 글만 쓰는 호출 1회를 아낀다(반영된 것은 없다)
+                result = agent.invoke(Command(resume={"decisions": [parse(d)]}, update=revise if d.startswith("revise:") else None), cfg)
             msgs = result["messages"]
         except Exception as ex:  # 실패도 기록으로 남긴다(원인 분석용). 적용 여부는 도구 결과로 따로 판정한다.
             rec["error"] = scrub(f"{type(ex).__name__}: {ex}")
@@ -273,6 +276,7 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
             msgs = agent.get_state(cfg).values.get("messages", [])
         rs = T.read_state()
         rec["reads"], rec["invalid_submits"] = rs["refs"], rs["invalid"]
+        rec["skills_used"] = skills_used(msgs)
         rec["applied"] = _tool_ok(msgs, "apply_plan", '"applied": true')
         if rec["applied"]:
             rec["outcome"] = "applied"

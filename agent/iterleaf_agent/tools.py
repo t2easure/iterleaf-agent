@@ -143,6 +143,42 @@ def protected_tasks(s: dict, subject_id: str) -> dict[str, str]:
     return {tid: m["text"] for m in applicable_memory(s, subject_id) for tid in m.get("protect", []) if tid in ids}
 
 
+SCOPE_LABEL = {"always": "always", "subject": "this subject", "exam": "this exam only"}
+
+
+SKILL_FOR_KIND = {"exam_shortage": "time-shortage", "material": "new-material", "weak_concept": "repeated-wrong-answers", "exam_eve": "exam-eve",
+                  "pace": "slow-pace", "understanding_gap": "unit-progress-vs-accuracy"}
+
+
+def event_skills(s: dict, event: dict) -> list[str]:
+    """이번 실행에 넣을 Skill: 앱이 이미 감지한 사건 종류(함께 생긴 일 포함)로 코드가 고른다. 단원 상태표가 있으면 그 해석 Skill도 넣는다.
+    모델이 Skill 목록을 훑거나 파일을 읽는 단계가 없다."""
+    names = [SKILL_FOR_KIND[k] for k in [event.get("kind"), *(r.get("kind") for r in event.get("related", []))] if k in SKILL_FOR_KIND]
+    if info_level() == "C" and (s.get("unit_status") or {}).get(event.get("subjectId")):
+        names.append("unit-progress-vs-accuracy")
+    return list(dict.fromkeys(names))
+
+
+def memory_markdown(s: dict, subject_id: str | None) -> tuple[str, list[str]]:
+    """Deep Agents Memory에 올릴 장기 기억(학생이 직접 알려 준 목표·습관·저장된 요청)과 그 근거 ref.
+    원본은 앱 데이터(state.json)이고 이 글은 실행마다 새로 만든다: 앱에서 지우면 다음 실행부터 사라지고, Agent는 고칠 수 없다.
+    줄이지 말라고 고른 항목은 여기 적힌 것과 별개로 코드(protected_tasks)가 지킨다."""
+    if info_level() == "A":  # 비교 조건 A: 학생 정보를 주지 않는다
+        return "", []
+    p, title = s.get("profile") or {}, {t["id"]: t["title"] for t in s["tasks"]}
+    mem = applicable_memory(s, subject_id) if subject_id else [m for m in s.get("memory", []) if m["scope"] == "always"]
+    out = ["# What this student told us (kept by the Iterleaf app; the student edits it there)", "",
+           "## Goal and study habits (cite as `profile`)", f"- Goal: {p.get('goal') or 'not given yet'}"]
+    out += [f"- Habit: {h}" for h in p.get("habits") or []] or ["- Habits: not given yet"]
+    out += ["", "## Saved requests that apply now (cite each by its ref)"]
+    for m in mem:
+        keep = [title.get(i, i) for i in m.get("protect", [])]
+        out.append(f"- `memory:{m['id']}` \"{m['text']}\" (applies to: {SCOPE_LABEL.get(m['scope'], m['scope'])})" + (f" Protected tasks, never cut by code: {', '.join(keep)}. Choose what else to give up." if keep else ""))
+    if not mem:
+        out.append("- none")
+    return "\n".join(out) + "\n", ["profile"] + [f"memory:{m['id']}" for m in mem]
+
+
 LAST_UNPLACED: dict[str, float] = {}
 
 
@@ -538,23 +574,16 @@ def read_material(material_id: str, query: str = "") -> str:
 
 @tool
 def get_learner_profile(subject_id: str) -> str:
-    """Read-only. What we know about this user for the subject, by kind: hard_constraints (enforced by code), explicit_requests (what the user asked us to remember;
-    protected tasks are enforced by code), soft_preferences (goal/habits the user typed, ref 'profile'), inferred_traits (measured from records, ref 'trait:<key>', with evidence),
-    past_responses (how the user answered earlier proposals for this subject)."""
+    """Read-only. What the records show about this user for the subject: hard_constraints (enforced by code), inferred_traits (measured from records, ref 'trait:<key>', with evidence), past_responses (how the user answered earlier proposals for this subject), and unit_status when available. Goal, habits and saved requests are in <student_memory>, not here."""
     s = load()
     if info_level() == "A":
         return _j({"hard_constraints": ["daily study hours = dailyCapacity in get_schedule (enforced by code)"], "note": "이 비교 조건에서는 학생 정보(목표·습관·기억·학습 특성·지난 반응)를 제공하지 않아요"})
     traits = [t for t in s.get("traits", []) if t.get("subjectId") in (None, subject_id) and (info_level() == "C" or not t["key"].startswith(PERF_TRAITS))]
     mem = applicable_memory(s, subject_id)
     _note(["profile"] + [f"trait:{t['key']}" for t in traits] + [f"memory:{m['id']}" for m in mem])
-    p = s["profile"]
-    title = {t["id"]: t["title"] for t in s["tasks"]}
-    return _j({
+    return _j({  # 목표·습관·저장된 요청은 Deep Agents Memory로 이미 올라가 있어 여기서 다시 보내지 않는다(agent.run_input)
+        "memory_note": "goal, habits and saved requests are in <student_memory> (already loaded)",
         "hard_constraints": ["daily study hours = dailyCapacity in get_schedule (enforced by code)"] + [f"user-pinned: {x}" for x in schedule_view(s)["userPinned"]],
-        "explicit_requests": [{"ref": f"memory:{m['id']}", "text": m["text"], "scope": m["scope"], "protected_tasks": [title.get(i, i) for i in m.get("protect", [])],
-                               "note": "protected tasks are never cut by code; choose what else to give up"} for m in mem if m.get("protect")]
-                             + [{"ref": f"memory:{m['id']}", "text": m["text"], "scope": m["scope"]} for m in mem if not m.get("protect")],
-        "soft_preferences": {"ref": "profile", "goal": p.get("goal") or None, "habits": p.get("habits") or []},
         "inferred_traits": [{"ref": f"trait:{t['key']}", "text": t["text"], "evidence": t.get("evidence", ""), **({"basis": t["basis"]} if t.get("basis") else {})} for t in traits],
         "past_responses": [x for x in s.get("past", []) if x.get("subjectId") == subject_id][:4],
         **({"unit_status": unit_view(s, subject_id)} if info_level() == "C" and s.get("unit_status", {}).get(subject_id) else {})})
