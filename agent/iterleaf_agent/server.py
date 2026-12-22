@@ -8,7 +8,7 @@ from . import events as E, run as R, tools as T
 MAX_REVISIONS = 2
 WAIT_SECONDS = 1800  # 사용자가 답하지 않으면 '나중에'로 처리
 MAX_BODY = 2_000_000
-KINDS = {"exam_shortage", "material", "chatter", "weak_concept", "exam_eve", "pace"}
+KINDS = {"exam_shortage", "material", "chatter", "weak_concept", "exam_eve", "pace", "understanding_gap"}
 SCOPES = {"exam", "subject", "always"}  # 기억 범위: 이번 시험만 / 이 과목 / 항상
 LABEL = {"stale": "상태가 바뀌어 다시 확인", "applied": "적용", "held": "나중에", "rejected": "수정 요청 후 종료", "reverted": "되돌림", "superseded": "다른 일정으로 바뀜", "silent_agent": "알리지 않음"}
 RUNS: dict[str, "Run"] = {}
@@ -136,13 +136,19 @@ def worker(run: Run) -> None:
         run.error, run.status = R.scrub(f"{type(ex).__name__}: {ex}"), "error"
 
 
+def proposal_kind(names: list) -> str:
+    """기록에 남은 도구 호출로 제안 종류를 알린다(화면 문구용)"""
+    return "test" if "propose_test" in names else "review" if "propose_review" in names else "plan"
+
+
 def records() -> list[dict]:
     d = R.runs_dir()
     out = []
     for f in [*d.glob("*.json"), *(d / "dev").glob("*.json")]:
         r = json.loads(f.read_text())
         out.append({"file": str(f.relative_to(d)), "ts": r["ts"], "event": r["event"]["id"], "text": r["event"].get("text"), "outcome": r["outcome"],
-                    "subjectId": r["event"].get("subjectId"), "kind": r["event"].get("kind"), "summary": r.get("summary"), "data_dir": r.get("data_dir"),
+                    "subjectId": r["event"].get("subjectId"), "kind": r["event"].get("kind"), "summary": r.get("summary"),
+                    "proposal": proposal_kind([c["name"] for c in r.get("tool_calls", [])]), "data_dir": r.get("data_dir"),
                     "revise": next((x[7:] for x in r.get("decisions", []) if x.startswith("revise:")), None),
                     "provider": r.get("provider", "groq"), "purpose": "dev" if f.parent.name == "dev" else r.get("purpose", "v1"),  # purpose 없는 기록 = 옛 구조(v1)
                     "tokens": r["usage"]["total_tokens"],
@@ -199,6 +205,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parts = urlparse(self.path).path.strip("/").split("/")
+        # 다른 사이트의 페이지가 브라우저로 보낸 단순 요청(text/plain 등)은 받지 않는다. JSON 요청은 브라우저가 사전 확인을 거치는데 이 서버는 응답하지 않는다
+        if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            return self.send(415, {"error": "application/json 요청만 받아요"})
         try:
             b = self.body()
             with LOCK:

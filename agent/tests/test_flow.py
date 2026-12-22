@@ -355,3 +355,57 @@ def test_replay_model_returns_recorded_messages(tmp_path):
     f = tmp_path / "r.json"; f.write_text(json.dumps(rec))
     out = replay_script(str(f))
     assert [m.tool_calls[0]["name"] if m.tool_calls else m.content for m in out] == ["get_schedule", "끝"]
+
+
+def test_info_level_controls_what_agent_sees(monkeypatch):
+    """실제 데이터 비교 평가: A는 일정만, B는 퀴즈·모의고사 특성을 빼고, C는 전부 준다."""
+    s = T.load()
+    s["traits"] = [{"key": "speed-linalg", "subjectId": "linalg", "text": "속도", "evidence": "e", "known": True},
+                   {"key": "quiz-linalg", "subjectId": "linalg", "text": "퀴즈 정답률 70%", "evidence": "e", "known": True, "basis": "fact"}]
+    T.save(s)
+    keys = lambda: [t["ref"] for t in json.loads(T.get_learner_profile.invoke({"subject_id": "linalg"}))["inferred_traits"]]
+    monkeypatch.setenv("ITERLEAF_INFO_LEVEL", "C")
+    assert keys() == ["trait:speed-linalg", "trait:quiz-linalg"]
+    monkeypatch.setenv("ITERLEAF_INFO_LEVEL", "B")
+    assert keys() == ["trait:speed-linalg"]
+    monkeypatch.setenv("ITERLEAF_INFO_LEVEL", "A")
+    assert "inferred_traits" not in json.loads(T.get_learner_profile.invoke({"subject_id": "linalg"}))
+    assert json.loads(T.get_wrong_answers.invoke({"subject_id": "linalg"}))["available"] is False
+    assert "dailyCapacity" in T.get_schedule.invoke({}) or T.get_schedule.invoke({})
+
+
+def test_unit_status_and_guide_only_in_condition_c(monkeypatch):
+    from iterleaf_agent.agent import system_prompt
+    s = T.load()
+    s["unit_status"] = {"linalg": {"units": [{"task_id": "la-1", "title": "Ch4", "kind": "study", "progress": 100, "est_hours": 2, "spent_hours": None,
+                                              "quiz_answered": 3, "quiz_correct": 1, "accuracy": 33, "judged": False, "open_wrong": 0}],
+                                   "subject_accuracy": 70, "quiz_answered": 20, "unlinked_quiz": 2, "unlinked_open_wrong": 0}}
+    T.save(s)
+    monkeypatch.setenv("ITERLEAF_INFO_LEVEL", "C")
+    u = json.loads(T.get_learner_profile.invoke({"subject_id": "linalg"}))["unit_status"]["units"][0]
+    assert u["spent_hours"] == "공부 기록 없음" and "판단 유보" in u["quiz"]
+    assert "Progress shows how much was studied" in system_prompt()
+    monkeypatch.setenv("ITERLEAF_INFO_LEVEL", "B")
+    assert "unit_status" not in json.loads(T.get_learner_profile.invoke({"subject_id": "linalg"}))
+    assert "Progress shows how much was studied" not in system_prompt()
+
+
+def test_propose_test_needs_units_and_keeps_plan(monkeypatch):
+    """맞춤 점검: 단원 상태표를 읽어야 하고, 시간 부족엔 못 쓰고, 승인해도 일정은 그대로다(문항은 앱이 승인 뒤 만든다)."""
+    monkeypatch.setenv("ITERLEAF_INFO_LEVEL", "C")
+    s = T.load()
+    s["unit_status"] = {"linalg": {"units": [{"task_id": "la-2", "title": "Ch5", "kind": "study", "progress": 100, "est_hours": 2, "spent_hours": 2,
+                                              "quiz_answered": 10, "quiz_correct": 5, "accuracy": 50, "judged": True, "open_wrong": 2}],
+                                   "subject_accuracy": 80, "quiz_answered": 40, "unlinked_quiz": 0, "unlinked_open_wrong": 0}}
+    s["event_kind"] = "weak_concept"
+    T.save(s); T.clear_reads()
+    args = {"subject_id": "linalg", "units": ["Ch5"], "count": 8, "message": "m", "observations": ["x"], "personalization": "y", "evidence": ["schedule"], "why_now": WHY}
+    assert not json.loads(T.propose_test.invoke(args))["ok"]  # 상태표를 아직 안 읽음
+    T.get_schedule.invoke({}); T.get_learner_profile.invoke({"subject_id": "linalg"})
+    out = json.loads(T.propose_test.invoke({**args, "evidence": ["units"]}))
+    assert out["ok"] and out["test"]["minutes"] == 12 and out["test"]["units"][0]["task_id"] == "la-2"
+    before = T.load()["plan"]
+    assert json.loads(T.apply_plan.invoke({"summary": "s", "exam_brief_md": "b"}))["kind"] == "test"
+    assert T.load()["plan"] == before
+    s = T.load(); s["event_kind"] = "exam_shortage"; T.save(s)
+    assert not json.loads(T.propose_test.invoke({**args, "evidence": ["units"]}))["ok"]

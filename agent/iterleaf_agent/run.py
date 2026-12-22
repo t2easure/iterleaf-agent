@@ -202,8 +202,8 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
     if not act:
         rec["outcome"] = "silent"
     else:
-        from .agent import SYSTEM, build_agent
-        rec["system_prompt_sha"] = hashlib.sha1(SYSTEM.encode()).hexdigest()[:8]
+        from .agent import build_agent, system_prompt
+        rec["system_prompt_sha"] = hashlib.sha1(system_prompt().encode()).hexdigest()[:8]  # 조건에 따라 실제로 쓴 지침
         T.clear_reads()
         agent = build_agent(model)
         cap = CallCap(event_id, count_daily=model_name.startswith("groq:"), max_input=MAX_INPUT_BY_PROVIDER.get(model_name.split(":")[0], 12000))  # Groq 외 제공자는 분당 8,000 제한이 없다
@@ -227,7 +227,7 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
                     prop = {"kind": draft.get("kind", "plan"), "summary": note, "brief": brief, "evidence": draft["evidence"], "diff": diff,
                             "evidence_labels": [{"ref": r, "label": T.ref_label(st, r, T.read_state()["refs"])} for r in draft["evidence"]],
                             "personal_reads": [{"ref": r, "label": T.ref_label(st, r)} for r in T.read_state()["refs"] if r.startswith(("trait:", "memory:", "profile"))],
-                            "observations": draft.get("observations", []), "personalization": draft.get("personalization", ""), "review": draft.get("review", []),
+                            "observations": draft.get("observations", []), "personalization": draft.get("personalization", ""), "review": draft.get("review", []), "test": draft.get("test"),
                             "cuts": draft["cuts"], "priorities": draft.get("priorities"), "subject_id": draft.get("subject_id"), "plan_before": st["plan"], "plan_after": draft["plan"],
                             "protected": draft.get("protected", []), "unplaced": draft.get("unplaced", []), "tradeoffs": draft.get("tradeoffs", []), "why_now": draft.get("why_now")}
                     rec.update(why_now=draft.get("why_now"), tradeoffs=draft.get("tradeoffs", []))
@@ -255,7 +255,7 @@ def run_event(event_id: str, decisions: list[str], model, interactive: bool = Fa
                 st = T.load()
                 prop = {"kind": draft.get("kind", "plan"), "summary": args["summary"], "brief": args["exam_brief_md"], "evidence": draft["evidence"], "diff": diff,
                         "evidence_labels": [{"ref": r, "label": T.ref_label(st, r, T.read_state()["refs"])} for r in draft["evidence"]],
-                        "observations": draft.get("observations", []), "personalization": draft.get("personalization", ""), "review": draft.get("review", []),
+                        "observations": draft.get("observations", []), "personalization": draft.get("personalization", ""), "review": draft.get("review", []), "test": draft.get("test"),
                         "personal_reads": [{"ref": r, "label": T.ref_label(st, r)} for r in T.read_state()["refs"] if r.startswith(("trait:", "memory:", "profile"))],
                         "cuts": draft["cuts"], "priorities": draft.get("priorities"), "subject_id": draft.get("subject_id"),
                         "protected": draft.get("protected", []), "unplaced": draft.get("unplaced", []), "tradeoffs": draft.get("tradeoffs", []), "why_now": draft.get("why_now"),

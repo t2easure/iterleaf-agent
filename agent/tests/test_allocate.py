@@ -53,3 +53,25 @@ def test_allocate_invariants(seed):
                     assert abs(cuts.get(b, 0) - T.remaining(mine[b])) < 1e-3, (a, b, levels, cuts)
     if sum(T.remaining(t) for i, t in mine.items() if levels[i] != "skip") <= free:
         assert all(levels[i] == "skip" or cuts.get(i, 0) < 1e-6 for i in mine)  # 시간이 충분하면 skip 외에는 자르지 않는다
+
+
+def _small(pins=(), plan=(), exam="2026-12-24", today="2026-12-21"):
+    return {"today": today, "default_hours": 4, "available_hours": {}, "profile": {"max_daily_hours": 4, "habits": [], "goal": ""},
+            "subjects": [{"id": "s", "name": "과목", "examDate": exam}, {"id": "x", "name": "시험 당일 과목", "examDate": today}],
+            "tasks": [{"id": "a1", "subjectId": "s", "title": "a1", "estHours": 2, "doneFraction": 0, "kind": "study", "order": 0},
+                      {"id": "a2", "subjectId": "s", "title": "a2", "estHours": 3, "doneFraction": 0, "kind": "study", "order": 1},
+                      {"id": "x1", "subjectId": "x", "title": "x1", "estHours": 1, "doneFraction": 0, "kind": "review", "order": 0}],
+            "plan": list(plan), "pins": list(pins), "events": {}, "undo_stack": [], "study_log": [], "wrong_answers": [], "materials": []}
+
+
+def test_skip_with_pin_places_only_the_pin():
+    s = _small(pins=[{"date": "2026-12-21", "task_id": "a2", "hours": 1}])
+    plan, cuts = T.allocate(s, "s", {"a1": "high", "a2": "skip"})
+    assert sum(e["hours"] for e in plan if e["task_id"] == "a2") == 1  # 고정한 1시간만 남는다
+    assert cuts == {"a2": 2}  # 줄인 시간은 고정분을 뺀 2시간
+
+
+def test_exam_today_subject_does_not_block_other_subject():
+    s = _small(plan=[{"date": "2026-12-21", "task_id": "x1", "hours": 1}])
+    plan, _ = T.allocate(s, "s", {"a1": "high", "a2": "medium"})
+    assert T.validate_plan(s, plan) == []

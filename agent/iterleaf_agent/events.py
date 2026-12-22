@@ -39,4 +39,4 @@ def mark(s: dict, e: dict, status: str) -> None:
 def prompt(s: dict, e: dict) -> str:
     rel = "".join(f"\n- 함께 생긴 일: {r['text']}" for r in e.get("related", []))
     return (f"[이벤트] {e['text']} (subject_id: {e.get('subjectId', '-')}){rel}\n"
-            f"오늘: {s['today']}. 사용자에 대해서는 get_learner_profile로 확인하세요.")
+            f"오늘: {s['today']}. 학생의 학습 정보는 get_learner_profile로 확인하세요.")

@@ -126,3 +126,10 @@ def test_memory_saved_with_revise_applies_to_the_revised_proposal(srv):
     assert call(srv, f"/api/runs/{run}/decision", {"decision": "revise", "text": "행렬식은 줄이지 마"})[0] == 200
     v = wait(srv, run, {"awaiting"})  # 수정안
     assert [x["task_id"] for x in v["proposal"]["protected"]] == ["la-3"] and "la-3" not in {c["task_id"] for c in v["proposal"]["cuts"]}
+
+
+def test_post_without_json_content_type_is_refused(srv):
+    req = urllib.request.Request(srv + "/api/memory/reset", data=b"{}", headers={"Content-Type": "text/plain"})
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(req)
+    assert e.value.code == 415
