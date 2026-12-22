@@ -53,7 +53,9 @@ def summarize(name: str, rec: dict, vary: str) -> dict:
             "tool_calls": calls, "reads": rec.get("reads", []), "priorities": {p["task_id"]: p["level"] for p in rec.get("priorities") or []},
             "cuts": {c["task_id"]: c["minutes"] for c in rec.get("cuts") or []}, "summary": rec.get("summary"),
             "silence": next((c["args"].get("reason") for c in rec["tool_calls"] if c["name"] == "decide_no_action"), None), "record": rec.get("record_file"),
-            "why_now": rec.get("why_now"), "tradeoffs": rec.get("tradeoffs"), "brief": rec.get("brief")}
+            "why_now": rec.get("why_now"), "tradeoffs": rec.get("tradeoffs"), "brief": rec.get("brief"),
+            "skills_used": rec.get("skills_used", []), "seconds": rec.get("seconds"), "decisions": rec.get("decisions", []),
+            "input_tokens": rec["usage"].get("input_tokens"), "output_tokens": rec["usage"].get("output_tokens"), "invalid_submits": rec.get("invalid_submits"), "evidence": rec.get("evidence", [])}
 
 
 def main():
@@ -89,7 +91,9 @@ def main():
             S.save_memory(memory)
         S.install(ev, snap)
         R.MAX_LLM_CALLS = max(MAX_CALLS.get(name, MAX_CALLS.get(name.split("-")[0], 8)), 1)
+        t0 = time.time()
         rec = R.run_event(ev["id"], decisions, model_for(ev), model_name=a.model, decider=decider)
+        rec["seconds"] = round(time.time() - t0, 1)
         res = summarize(name, rec, vary)
         results.append(res)
         print(f"[{name}] {res['outcome']} · 호출 {res['llm_calls']} · 입력 추정 {res['est_input_tokens']} · {res['error'] or ''}")

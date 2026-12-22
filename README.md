@@ -9,7 +9,7 @@
 >
 > The install command and online demo further below are the **original Iterleaf app without the agent**.
 >
-> Quick start (no API key needed): `npm ci && npm run agent:setup && npm run demo` → http://127.0.0.1:3100 → **Agent** → **개발자·시연 모드** → **데모 데이터 불러오기**. Real LLM: put `GROQ_API_KEY` in `agent/.env` and run `ITERLEAF_ALLOW_GROQ=1 npm run demo`.
+> Quick start (no API key needed): `npm ci && npm run agent:setup && npm run demo` → http://127.0.0.1:3100 → **Agent** → **개발자·시연 모드** → **데모 데이터 불러오기**. Real LLM: put `ANTHROPIC_API_KEY` (Claude Haiku) or `GROQ_API_KEY` in `agent/.env`, then pick the model in the Agent settings; Groq also needs `ITERLEAF_ALLOW_GROQ=1 npm run demo`.
 
 <br>
 

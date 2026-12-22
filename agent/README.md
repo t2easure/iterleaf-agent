@@ -41,6 +41,17 @@ export ITERLEAF_MODEL=groq:openai/gpt-oss-120b   # 키는 .env(gitignore) 또는
 - 제출용 실행: `groq:openai/gpt-oss-120b`(무료 한도, `runs/` 기록). 다른 `provider:model` 문자열(openai, anthropic 등)도 그대로 쓸 수 있다.
 - 개발·디버깅용(선택, `ITERLEAF_ALLOW_CLAUDE_CLI=1`일 때만 목록에 보임): `claude-cli:haiku`는 Claude Code 구독으로 `claude -p`를 호출하는 어댑터다. `ANTHROPIC_API_KEY`는 자식 프로세스에서 제거하고 Claude의 기본 도구와 외부 MCP는 끈다. 기록은 `runs/dev/`에 따로 쌓인다. 설치돼 있지 않아도 제출물은 동작한다.
 
+## Agent 구조 (Deep Agents)
+한 번의 실행은 이렇게 조립된다(`iterleaf_agent/agent.py`).
+
+1. 앱이 감지한 사건 종류로 코드가 Skill을 고른다(`tools.event_skills`). 함께 생긴 일의 Skill, 단원 상태표가 있을 때의 해석 Skill도 여기서 정한다. 첫 요청의 `pinned_skills`로 넘기면 Deep Agents가 그 `SKILL.md` 본문을 대화에 붙인다.
+2. 학생의 목표·습관·적용되는 저장된 요청을 앱 데이터에서 글로 만들어 Memory 파일(`/memories/AGENTS.md`)로 올린다(`tools.memory_markdown`). 읽기 전용이고, 실행마다 새로 만든다.
+3. Backend는 `CompositeBackend`다. `/skills`는 저장소의 `skills/` 폴더, 나머지(Memory, 실행 중 정보)는 실행 상태다. 모델에게 파일 도구는 주지 않고, 권한은 Skill·Memory 읽기 말고 모두 거부다.
+4. 오답 복습 제안(`propose_review`)과 맞춤 학습 점검(`propose_test`) 도구는 Skill의 `include_tools`에 적힌 상황에서만 모델에 보인다.
+5. `apply_plan` 직전에 멈춘다(`interrupt_on`). 승인과 수정 요청은 같은 대화를 재개하고, 수정 요청 때는 `revision-request` Skill을 붙인다. 보류는 재개하지 않는다.
+
+실행 기록의 `skills_used`에 그 실행의 대화에 들어간 Skill이 남는다.
+
 ## 알려진 한계
 - 근거 확인은 "읽은 ref를 인용했는지"까지다. 요약 문장이 원문과 일치하는지는 검증하지 않는다.
 - 코드는 우선순위를 일정으로 바꿀 뿐 예상 시간(estHours)을 바꾸지 못한다.

@@ -1,0 +1,107 @@
+{
+ "meta": {
+  "label": "final-code-smoke",
+  "reasoning": "low",
+  "model": "claude-cli:haiku",
+  "ts": "2026-12-22T16:11:21",
+  "head": "89e5b85",
+  "dirty_diff_sha": "a0e65196e2ab"
+ },
+ "results": [
+  {
+   "scenario": "S1",
+   "vary": "프로필 A(목표 B+, 계산 실수 잦음, 직전 복습 선호)",
+   "outcome": "applied",
+   "applied": true,
+   "error": null,
+   "llm_calls": 5,
+   "est_input_tokens": [
+    3566,
+    4479,
+    5123,
+    5296,
+    6168
+   ],
+   "total_tokens": 110557,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "submit_priorities"
+   ],
+   "reads": [
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-2": "high",
+    "demo-la-4": "high",
+    "demo-la-1": "high",
+    "demo-la-3": "skip"
+   },
+   "cuts": {
+    "demo-la-3": 120,
+    "demo-la-4": 30
+   },
+   "summary": "기말고사 안내에서 고윳값·대각화가 3문항 이상 나온다고 해서 Ch5와 최종 복습을 우선으로 뒀어요. 행렬식 계산은 1문항뿐이라 이번 계획에서 빼는 걸 제안해요.",
+   "silence": null,
+   "record": "dev/001-shortage-demo-linalg-2026-12-23-applied.json",
+   "why_now": {
+    "relevance": "이번 이벤트인 시험 임박 시간 부족(2.5시간)이 계획을 바꿔야 하는 상황이에요.",
+    "novelty": "기말고사 안내에서 행렬식은 1문항, 고윳값·대각화는 3문항 이상이라는 출제 비중이 새로 확인됐어요.",
+    "urgency": "시험이 12월 23일이라 지금 정해야 해요.",
+    "utility": "계획을 바꾸지 않으면 남은 공부 시간이 모자라서 침묵보다 조정이 나아요."
+   },
+   "tradeoffs": [
+    {
+     "task_id": "demo-la-4",
+     "title": "최종 복습",
+     "minutes": 30,
+     "level": "high"
+    }
+   ],
+   "brief": "- 기말고사 안내: Ch4, Ch5 범위이고, 고윳값·대각화는 3문항 이상, 행렬식 계산은 1문항이에요.\n- Ch5 고윳값·대각화 관련 오답 2개가 아직 다시 맞히지 못한 상태예요(streak 0).\n- Ch5는 진도 20%로 시작했고 남은 예상 시간은 3.2시간이에요.",
+   "harness": "v2",
+   "skills_used": [
+    "time-shortage"
+   ],
+   "seconds": 50.8,
+   "decisions": [
+    "approve"
+   ],
+   "input_tokens": 102326,
+   "output_tokens": 8231,
+   "invalid_submits": 0,
+   "evidence": [
+    "material:demo-m-la-notice",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "log:2026-12-17:demo-la-2",
+    "trait:speed-demo-linalg",
+    "profile",
+    "schedule"
+   ],
+   "all_agents": {
+    "llm_calls": 5,
+    "input_tokens": 102326,
+    "output_tokens": 8231,
+    "total_tokens": 110557
+   },
+   "delegations": []
+  }
+ ]
+}

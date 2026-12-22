@@ -1,0 +1,478 @@
+{
+ "meta": {
+  "label": "harness-v1",
+  "reasoning": "low",
+  "model": "claude-cli:haiku",
+  "ts": "2026-12-22T14:58:27",
+  "head": "89e5b85",
+  "dirty_diff_sha": "1adb3c54c299"
+ },
+ "results": [
+  {
+   "scenario": "S1",
+   "vary": "프로필 A(목표 B+, 계산 실수 잦음, 직전 복습 선호)",
+   "outcome": "applied",
+   "applied": true,
+   "error": null,
+   "llm_calls": 5,
+   "est_input_tokens": [
+    3296,
+    4252,
+    4900,
+    5280,
+    6140
+   ],
+   "total_tokens": 168621,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-ch5",
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-2": "high",
+    "demo-la-4": "high",
+    "demo-la-1": "medium",
+    "demo-la-3": "skip"
+   },
+   "cuts": {
+    "demo-la-3": 120,
+    "demo-la-1": 30
+   },
+   "summary": "선형대수 시험(12월 23일)까지 공부 시간이 2.5시간 부족해서, 고윳값·대각화와 최종 복습을 먼저 지키는 방향을 제안해요. 아직 못 맞힌 대각화 오답 2개가 있어서 Ch5를 가장 먼저 잡는 걸 권해요. 승인하면 행렬식 계산 연습은 120분, Ch4 벡터공간은 30분 줄어들어요. 계산 연습을 줄이는 건 계산 실수가 잦은 습관과 맞지 않고, Ch4도 시험 범위인데 30분이 줄어서 원하시는 만큼 공부하기 어려워요.",
+   "silence": null,
+   "record": "dev/007-shortage-demo-linalg-2026-12-23-applied.json",
+   "why_now": {
+    "relevance": "공부 시간이 2.5시간 부족하다는 이번 이벤트 때문에 남은 과제 중 줄일 것을 정해야 해요.",
+    "novelty": "시험 범위에서 대각화 출제가 3문항 이상으로 많다는 점과 대각화 오답 2개가 아직 남아 있다는 점을 새로 확인했어요.",
+    "urgency": "시험이 2026-12-23이라 지금 우선순위를 정하지 않으면 바로 공부 계획을 잡기 어려워요.",
+    "utility": "어떤 과제를 줄일지 미리 제안해야 시간이 부족한 상태에서도 핵심 범위를 지킬 수 있어요."
+   },
+   "tradeoffs": [
+    {
+     "task_id": "demo-la-1",
+     "title": "Ch4 벡터공간",
+     "minutes": 30,
+     "level": "medium"
+    }
+   ],
+   "brief": "## 시험 범위\n- Ch4 벡터공간, Ch5 고윳값·대각화가 범위예요 (material:demo-m-la-notice).\n- 고윳값·대각화는 3문항 이상, 행렬식 계산은 1문항만 나올 예정이에요.\n\n## 다시 볼 개념\n- 대각화 가능 조건: n x n 행렬은 서로 독립인 고유벡터가 n개 있으면 대각화할 수 있어요. 고윳값이 중복돼도 독립인 고유벡터가 충분하면 가능해요 (material:demo-m-la-ch5).\n- 아직 못 맞힌 오답 2개는 둘 다 정답과 반대로 고른 답이에요. 고유벡터 3개가 독립이면 \"항상 불가능\"으로, 고윳값이 중복되면 \"불가능\"으로 답했어요 (wrong:demo-linalg:0, wrong:demo-linalg:1).\n\n## 공부 방법\n- 조건을 말로 다시 써 보세요. \"독립인 고유벡터 n개\"가 핵심이고, 고윳값 중복 문제는 각 고윳값의 고유벡터가 몇 개 독립인지 세어 보세요.\n- 2x2 행렬 예시를 하나 골라서 고유벡터 개수를 직접 세고 대각화 가능 여부를 판단해 보세요.\n- 계산 실수가 잦으니 고윳값을 구할 때 det(A − λI) = 0에 찾은 값을 다시 대입해 검산하세요.\n- Ch5 진도는 20%예요 (log:2026-12-17:demo-la-2). 새 내용보다 Ch5 오답을 먼저 풀어 보세요.\n- 최종 복습은 Ch5 오답, Ch4 핵심 정의 순서로 진행하세요. R^3 부분공간 차원 문제는 한 번 맞혔으니 가볍게 확인하면 돼요 (wrong:demo-linalg:2).\n\n## 줄일 공부와 이유\n- 행렬식 계산 연습은 120분 줄이는 걸 제안해요. 1문항만 출제돼서 시험에서 차지하는 비중이 작아요. 계산 연습이 줄어드니 고윳값 검산 습관으로 실수를 줄이는 데 집중하세요.\n- Ch4 벡터공간은 30분 줄이는 걸 제안해요. 시험 범위라 남기지만, 정의와 핵심 성질만 빠르게 확인하는 방식으로 바꿔야 해요.",
+   "harness": "v1",
+   "skills_used": [],
+   "seconds": 96.1,
+   "decisions": [
+    "approve"
+   ],
+   "input_tokens": 152040,
+   "output_tokens": 16581,
+   "invalid_submits": 0,
+   "evidence": [
+    "material:demo-m-la-notice",
+    "material:demo-m-la-ch5",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "log:2026-12-17:demo-la-2",
+    "profile",
+    "schedule"
+   ]
+  },
+  {
+   "scenario": "S5a",
+   "vary": "수정 요청 + 이 과목 기억",
+   "outcome": "applied",
+   "applied": true,
+   "error": null,
+   "llm_calls": 7,
+   "est_input_tokens": [
+    3296,
+    4252,
+    4901,
+    5729,
+    5939,
+    6029,
+    6995
+   ],
+   "total_tokens": 250879,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "submit_priorities",
+    "read_material",
+    "apply_plan",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-ch5",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-3": "high",
+    "demo-la-2": "high",
+    "demo-la-4": "medium",
+    "demo-la-1": "low"
+   },
+   "cuts": {
+    "demo-la-1": 60,
+    "demo-la-4": 90
+   },
+   "summary": "시험(12월 23일)까지 선형대수 공부 시간이 2.5시간 부족해요. 승인하면 Ch4 벡터공간 60분과 최종 복습 90분을 줄이고, 고윳값·대각화 공부에 시간을 더 배정해요. 행렬식 계산 연습은 계산 실수가 잦은 점을 고려해 그대로 두지만, 시험 직전 복습을 원하신 만큼은 지키기 어려워요.",
+   "silence": null,
+   "record": "dev/008-shortage-demo-linalg-2026-12-23-applied.json",
+   "why_now": {
+    "relevance": "행렬식 연습을 줄이지 말라는 수정 요청을 반영해 우선순위를 다시 정해요.",
+    "novelty": "행렬식 계산 연습을 유지하는 조건으로 줄일 과목이 달라졌어요.",
+    "urgency": "시험이 12월 23일이라 오늘 안에 계획을 확정해야 해요.",
+    "utility": "진도가 거의 끝난 Ch4와 복습 시간을 줄이면 대각화 공부에 필요한 시간을 남길 수 있어요."
+   },
+   "tradeoffs": [
+    {
+     "task_id": "demo-la-4",
+     "title": "최종 복습",
+     "minutes": 90,
+     "level": "medium"
+    }
+   ],
+   "brief": "## 시험 범위\n- 기말고사 안내에 따르면 범위는 Ch4, Ch5예요. 고윳값·대각화는 3문항 이상, 행렬식 계산은 1문항 출제될 예정이에요. (material:demo-m-la-notice)\n- Ch5 진도는 20%라서 이번 시험에서 가장 많이 봐야 하는 부분이에요.\n- Ch4 벡터공간은 문항 수가 안내에 없어서 얼마나 나올지 아직 알 수 없어요.\n\n## 다시 볼 개념\n- n x n 행렬은 서로 독립인 고유벡터가 n개 있으면 대각화할 수 있어요. (material:demo-m-la-ch5)\n- 고윳값이 중복돼도 독립인 고유벡터가 충분하면 대각화할 수 있어요. 고윳값이 겹쳤다는 이유만으로 불가능하다고 판단하지 마세요. (wrong:demo-linalg:1)\n- 3x3 행렬에서 고유벡터 3개가 독립이면 항상 대각화 가능해요. 이 문제를 \"항상 불가능\"으로 답하셨어요. (wrong:demo-linalg:0)\n\n## 공부 방법\n- 오답 2개는 문제를 다시 풀기 전에 조건을 말로 먼저 적어 보세요. \"독립인 고유벡터가 몇 개인가?\"를 기준으로 판단하면 헷갈리는 부분을 줄일 수 있어요.\n- 계산 실수가 잦으니 행렬식 연습에서는 det(A - λI) 전개, 고윳값 구하기, 고유벡터 대입 확인 세 단계마다 멈춰서 검산하세요.\n- 시험 직전이라 새 문제를 늘리기보다 Ch5 요약을 다시 읽고 오답 2개를 다시 풀어 보세요.\n\n## 줄일 공부와 이유\n- Ch4 벡터공간: 진도가 80%라 남은 분량이 적어요. 계획에서 60분을 줄이는 걸 제안해요. 시험 범위에는 들어 있으니 핵심 정의만 한 번 훑어 두세요.\n- 최종 복습 90분: 고윳값·대각화에 쓸 시간을 확보하려고 줄이는 걸 제안해요. 시험 직전 복습을 원하셨는데, 이 부분은 원하는 만큼 채우기 어려워요.\n- 행렬식 계산 연습: 계산 실수가 많아서 줄이지 않았어요. 1문항만 나와도 실수를 줄이는 데 도움이 돼요.",
+   "harness": "v1",
+   "skills_used": [],
+   "seconds": 118.4,
+   "decisions": [
+    "revise:행렬식 계산은 실수가 많아서 줄이지 말고 다른 걸 줄여 줘",
+    "approve"
+   ],
+   "input_tokens": 229562,
+   "output_tokens": 21317,
+   "invalid_submits": 0,
+   "evidence": [
+    "material:demo-m-la-notice",
+    "material:demo-m-la-ch5",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "profile",
+    "schedule"
+   ]
+  },
+  {
+   "scenario": "S5b",
+   "vary": "새 판단: 학습 상태·처리 기록은 초기화, 기억만 유지",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 6,
+   "est_input_tokens": [
+    3296,
+    4325,
+    4972,
+    5358,
+    6270,
+    6366
+   ],
+   "total_tokens": 166896,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "read_material",
+    "submit_priorities",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-ch5",
+    "body:demo-m-la-notice",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-notice",
+    "memory:m-eval",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {
+    "demo-la-2": "high",
+    "demo-la-3": "high",
+    "demo-la-1": "medium",
+    "demo-la-4": "low"
+   },
+   "cuts": {
+    "demo-la-4": 150
+   },
+   "summary": "선형대수 시험(12/23)까지 공부 시간이 2.5시간 부족한데, 기말고사 안내에 고윳값·대각화 문항이 3개 이상 나온다고 적혀 있어요. 아직 못 맞힌 대각화 오답 2개가 있어서, 승인하면 최종 복습을 150분 줄이고 그 시간을 Ch5 고윳값·대각화 공부(30분)와 행렬식 계산 연습(2시간)에 나눠 배치해요. 행렬식 계산 연습은 줄이지 않아요. 다만 시험 직전 복습을 선호하는 습관은 최종 복습이 3시간에서 0.5시간으로 줄어드는 만큼 일부 양보하게 돼요.",
+   "silence": null,
+   "record": "dev/009-shortage-demo-linalg-2026-12-23-held.json",
+   "why_now": {
+    "relevance": "시험까지 공부 시간이 2.5시간 부족해서 계획을 바꿔야 해요.",
+    "novelty": "부족 시간이 새로 생겼고, 대각화 관련 오답 2개가 아직 남아 있다는 점이 이번 판단에 더해져요.",
+    "urgency": "시험이 2026-12-23이라 오늘 안에 줄일 작업을 정해야 해요.",
+    "utility": "줄일 작업을 미리 정하면 Ch5와 행렬식 연습에 시간을 집중할 수 있어요."
+   },
+   "tradeoffs": [],
+   "brief": "## 시험 범위\n- 기말고사 안내 기준으로 Ch4, Ch5가 범위예요.\n- 고윳값·대각화는 3문항 이상, 행렬식 계산은 1문항 나와요.\n\n## 다시 볼 개념\n- Ch5 요약의 대각화 조건을 먼저 확인해 보세요. n x n 행렬은 서로 독립인 고유벡터가 n개 있을 때 대각화할 수 있어요.\n- 고윳값이 중복돼도 독립인 고유벡터가 충분하면 대각화가 가능해요. 아직 못 맞힌 오답 두 개는 모두 이 부분에서 \"불가능\" 또는 \"항상 불가능\"이라고 답한 질문이에요.\n- Ch4 벡터공간은 진도 80%라서 개념만 짧게 훑어 보세요.\n\n## 공부 방법\n- 대각화 오답은 정답을 외우지 말고 조건을 문장으로 먼저 써 보세요. 예를 들어 \"독립 고유벡터가 n개면 가능, 고윳값이 중복돼도 독립 고유벡터가 충분하면 가능\"처럼 조건을 그대로 적어요.\n- 두 오답을 다시 풀 때 \"중복 고윳값이면 무조건 불가능한가?\"처럼 반례가 있는지 하나씩 따져 보세요.\n- 행렬식 계산은 한 줄씩 적고, 다음 줄로 넘어가기 전에 부호와 곱셈·덧셈을 한 번 더 확인해 보세요. 계산 실수가 잦은 편이라 이 확인 과정이 중요해요.\n- 시험 직전이라 새 내용보다 Ch5 요약과 대각화 오답 두 개를 함께 다시 읽는 방식이 좋아요.\n\n## 줄일 공부와 이유\n- 최종 복습을 3시간에서 0.5시간으로 줄이는 걸 제안해요. 부족한 2.5시간을 채우려면 남은 작업 중 시간이 가장 큰 이 복습을 줄이는 게 맞아요.\n- 줄인 시간은 대각화 개념 공부와 행렬식 계산 연습에 나눠 들어가요. 고윳값·대각화 문항이 많고 오답도 이 부분이라서요.\n- 행렬식 계산 연습은 계산 실수가 많아서 줄이지 말아 달라는 요청에 따라 그대로 유지해요.\n- Ch4 벡터공간은 진도가 80%이고 남은 시간이 짧아서 그대로 둬요.",
+   "harness": "v1",
+   "skills_used": [],
+   "seconds": 76.9,
+   "decisions": [
+    "later"
+   ],
+   "input_tokens": 153545,
+   "output_tokens": 13351,
+   "invalid_submits": 0,
+   "evidence": [
+    "material:demo-m-la-notice",
+    "material:demo-m-la-ch5",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "profile",
+    "memory:m-eval",
+    "schedule"
+   ]
+  },
+  {
+   "scenario": "S2b",
+   "vary": "시간 부족 없음 · Ch4(진도 80%, 반복 오답 없음) 보충 예제",
+   "outcome": "silent_agent",
+   "applied": false,
+   "error": null,
+   "llm_calls": 3,
+   "est_input_tokens": [
+    3296,
+    4579,
+    5145
+   ],
+   "total_tokens": 83075,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "read_material",
+    "get_wrong_answers",
+    "get_study_log",
+    "decide_no_action"
+   ],
+   "reads": [
+    "body:demo-m-la-ex4",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-ex4",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {},
+   "cuts": {},
+   "summary": null,
+   "silence": "새 자료인 Ch4 보충 예제는 기저·차원 문제라서 이미 남아 있는 Ch4 학습 시간(0.6시간) 안에서 볼 수 있어요. 시간이 부족하지 않고 시험 범위도 바뀌지 않았어요. 아직 못 맞힌 오답은 Ch5 대각화 문제라 이번 자료와 직접 관련이 없어서 계획을 바꿀 이유가 없어요.",
+   "record": "dev/010-material-demo-m-la-ex4-silent_agent.json",
+   "why_now": null,
+   "tradeoffs": null,
+   "brief": null,
+   "harness": "v1",
+   "skills_used": [],
+   "seconds": 27.5,
+   "decisions": [],
+   "input_tokens": 79436,
+   "output_tokens": 3639,
+   "invalid_submits": 0,
+   "evidence": []
+  },
+  {
+   "scenario": "S3b",
+   "vary": "시간 부족 없음 · Ch5(진도 20%, 미해결 오답 2개) 보충 예제 · S2b와 단원만 다름",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 6,
+   "est_input_tokens": [
+    3296,
+    4266,
+    4981,
+    5143,
+    5694,
+    5791
+   ],
+   "total_tokens": 154719,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "get_wrong_answers",
+    "get_study_log",
+    "read_material",
+    "propose_review",
+    "apply_plan"
+   ],
+   "reads": [
+    "body:demo-m-la-ex5",
+    "log:2026-12-16:demo-la-1",
+    "log:2026-12-17:demo-la-2",
+    "material:demo-m-la-ch5",
+    "material:demo-m-la-ex5",
+    "material:demo-m-la-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-linalg",
+    "trait:wrong-demo-linalg",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "wrong:demo-linalg:2"
+   ],
+   "priorities": {},
+   "cuts": {},
+   "summary": "새로 올라온 Ch5 보충 예제 모음이 아직 다시 맞히지 못한 오답 2개와 같은 대각화 가능 조건을 다뤄요. 승인하면 오늘 복습에 이 두 오답을 넣어서, 조건을 말로 정리한 뒤 다시 풀어 보게 돼요. 공부 시간표는 바뀌지 않고, 줄이는 공부 시간은 없어요.",
+   "silence": null,
+   "record": "dev/011-material-demo-m-la-ex5-held.json",
+   "why_now": {
+    "relevance": "새 보충 예제가 오답 2개와 같은 대각화 가능 조건을 다뤄요.",
+    "novelty": "방금 올라온 자료라서 이 개념을 연습할 문제가 새로 생겼어요.",
+    "urgency": "기말고사가 12월 23일이라 복습할 시간이 얼마 남지 않았어요.",
+    "utility": "공부 시간표를 바꾸지 않고 오답 2개를 오늘 복습에 넣는 것이 그냥 두는 것보다 도움이 돼요."
+   },
+   "tradeoffs": [],
+   "brief": "## 시험 범위\n- 기말고사 안내에 따르면 Ch4, Ch5가 범위예요.\n- 고윳값·대각화는 3문항 이상 나올 예정이에요. 행렬식 계산은 1문항만 나와요.\n\n## 다시 볼 개념\n- **대각화 가능 조건**: n x n 행렬은 서로 독립인 고유벡터가 n개 있으면 대각화할 수 있어요 (Ch5 요약).\n- 고윳값이 중복돼도 독립인 고유벡터가 충분하면 대각화할 수 있어요. 중복이면 불가능하다고 생각하기 쉬워서 이 부분을 먼저 확인하세요.\n- 3x3 행렬의 고유벡터가 3개 독립이면 대각화 가능해요. 이 문제는 \"항상 불가능\"으로 답해서 아직 다시 맞히지 못했어요.\n\n## 공부 방법\n- 문제를 풀기 전에 \"서로 독립인 고유벡터가 n개 있는가\"라는 조건을 말로 한 번 적어 보세요. 계산보다 조건을 잘못 읽은 오답이라서 이 순서가 맞아요.\n- 고윳값이 중복된 문제는 바로 답을 고르지 말고, 고유벡터가 독립인지부터 확인하세요.\n- 새 보충 예제 모음은 대각화 가능 조건 문제 10문항과 풀이로 구성되어 있어요. 답을 맞힌 뒤에도 풀이에서 어떤 조건을 썼는지 한 줄로 적어 두세요.\n- 계산 실수가 잦은 편이라, 고유벡터를 구한 뒤에는 대입해서 맞는지 한 번 확인하세요.\n\n## 줄일 공부와 이유\n- 이번 제안은 공부 시간표를 바꾸지 않아요. 최종 복습 안에서 오답 2개를 먼저 다뤄요.\n- 자료 본문에서 확인한 내용은 문제 개수와 풀이가 있다는 설명뿐이라, 세부 문제 유형은 직접 열어서 확인해 보세요.",
+   "harness": "v1",
+   "skills_used": [],
+   "seconds": 68.2,
+   "decisions": [
+    "later"
+   ],
+   "input_tokens": 143575,
+   "output_tokens": 11144,
+   "invalid_submits": 0,
+   "evidence": [
+    "material:demo-m-la-ex5",
+    "material:demo-m-la-notice",
+    "material:demo-m-la-ch5",
+    "wrong:demo-linalg:0",
+    "wrong:demo-linalg:1",
+    "trait:wrong-demo-linalg",
+    "profile"
+   ]
+  },
+  {
+   "scenario": "S9",
+   "vary": "다른 과목 · 시험 범위 변경 공지(공공재 추가, 그래프 40%)",
+   "outcome": "held",
+   "applied": false,
+   "error": null,
+   "llm_calls": 4,
+   "est_input_tokens": [
+    3295,
+    4360,
+    4815,
+    5480
+   ],
+   "total_tokens": 103257,
+   "tool_calls": [
+    "get_schedule",
+    "get_learner_profile",
+    "get_materials",
+    "read_material",
+    "get_wrong_answers",
+    "get_study_log",
+    "submit_priorities"
+   ],
+   "reads": [
+    "body:demo-m-ec-notice",
+    "log:2026-12-18:demo-ec-2",
+    "log:2026-12-19:demo-ec-1",
+    "material:demo-m-ec-notice",
+    "profile",
+    "schedule",
+    "trait:adherence",
+    "trait:speed-demo-econ",
+    "trait:wrong-demo-econ",
+    "wrong:demo-econ:0"
+   ],
+   "priorities": {
+    "demo-ec-2": "high",
+    "demo-ec-3": "high",
+    "demo-ec-4": "high"
+   },
+   "cuts": {},
+   "summary": "시험 범위에 공공재 파트가 추가되고 그래프 문제 비중이 늘어서, 기존 계획을 새 범위 기준으로 다시 잡는 걸 제안해요. 남은 시간은 충분해서 줄이는 공부는 없고, 공공재와 그래프 문제를 먼저 보는 순서만 바꾸는 방향이에요.",
+   "silence": null,
+   "record": "dev/012-material-demo-m-ec-notice-held.json",
+   "why_now": {
+    "relevance": "이번 공지가 시험 범위와 문제 비중을 직접 바꿔서 기존 계획의 우선순위에 영향을 줘요.",
+    "novelty": "공공재 파트 추가와 그래프 비중 40%는 이번 공지에서 새로 알게 된 내용이에요.",
+    "urgency": "시험이 12월 27일이라 새 범위를 준비할 날이 많지 않아요.",
+    "utility": "시간은 아직 남아 있어서, 지금 순서를 바꾸면 새 범위를 빠뜨리지 않고 준비할 수 있어요."
+   },
+   "tradeoffs": [],
+   "brief": "- 공지에 따르면 '시장 실패' 중 공공재 파트가 기말 범위에 추가됐어요.\n- 그래프 문제 비중이 40%로 늘었어요.\n- 공공재 과소공급 문제는 아직 다시 맞히지 못한 문제예요. 내 답은 '수요가 없어서'였고 정답은 '무임승차 때문에'예요.",
+   "harness": "v1",
+   "skills_used": [],
+   "seconds": 55.8,
+   "decisions": [
+    "later"
+   ],
+   "input_tokens": 93168,
+   "output_tokens": 10089,
+   "invalid_submits": 0,
+   "evidence": [
+    "material:demo-m-ec-notice",
+    "wrong:demo-econ:0",
+    "log:2026-12-18:demo-ec-2",
+    "profile",
+    "trait:speed-demo-econ",
+    "schedule"
+   ]
+  }
+ ]
+}
